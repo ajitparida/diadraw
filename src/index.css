@@ -1,0 +1,84 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "@excalidraw/excalidraw/index.css";
+
+@layer base {
+  :root {
+    --studio-bg: #ffffff;
+    --studio-surface: #f8f9fa;
+    --studio-surface-2: #f1f3f5;
+    --studio-border: #e5e7eb;
+    --studio-text: #1b1b1f;
+    --studio-muted: #6b7280;
+    --studio-accent: #6965db;
+    --studio-accent-hover: #5b57d1;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  .dark {
+    --studio-bg: #121212;
+    --studio-surface: #1b1b1f;
+    --studio-surface-2: #232329;
+    --studio-border: #2e2e36;
+    --studio-text: #f3f4f6;
+    --studio-muted: #9ca3af;
+    --studio-accent: #8b87ff;
+    --studio-accent-hover: #7974f7;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .font-mono,
+  code,
+  pre,
+  .tabular-nums {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Keep Excalidraw canvas crisp and responsive inside the studio frame */
+.diadraw-canvas-host .excalidraw {
+  --color-primary: #6965db;
+  --color-primary-darker: #5b57d1;
+  --color-primary-darkest: #4b47c2;
+  --color-primary-light: #e7e6fb;
+  height: 100%;
+  width: 100%;
+}
+
+.dark .diadraw-canvas-host .excalidraw.theme--dark {
+  --color-primary: #8b87ff;
+  --color-primary-darker: #7974f7;
+  --color-primary-darkest: #6965db;
+  --color-primary-light: #2d2b4e;
+}
+
+/* Presentation mode hides editing chrome cleanly while keeping canvas interactive for laser pointer */
+.diadraw-presenting .excalidraw .App-menu_top,
+.diadraw-presenting .excalidraw .App-menu_bottom,
+.diadraw-presenting .excalidraw .layer-ui__wrapper__footer-left,
+.diadraw-presenting .excalidraw .layer-ui__wrapper__footer-right,
+.diadraw-presenting .excalidraw .App-toolbar-container,
+.diadraw-presenting .excalidraw .sidebar-trigger {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

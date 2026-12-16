@@ -1,0 +1,477 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function memberPath(teamId, uid) {
+      return /databases/$(database)/documents/teams/$(teamId)/members/$(uid);
+    }
+
+    function isTeamMember(teamId) {
+      return isValidId(teamId) && exists(memberPath(teamId, request.auth.uid));
+    }
+
+    function getTeamRole(teamId) {
+      return get(memberPath(teamId, request.auth.uid)).data.role;
+    }
+
+    function isTeamOwner(teamId) {
+      return isTeamMember(teamId) && getTeamRole(teamId) == 'owner';
+    }
+
+    function isTeamEditorOrOwner(teamId) {
+      return isTeamMember(teamId) && getTeamRole(teamId) in ['owner', 'editor'];
+    }
+
+    function sceneTeamId(sceneId) {
+      return get(/databases/$(database)/documents/scenes/$(sceneId)).data.teamId;
+    }
+
+    function sceneTeamIdAfter(sceneId) {
+      return getAfter(/databases/$(database)/documents/scenes/$(sceneId)).data.teamId;
+    }
+
+    // Validation blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'defaultTeamId', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'defaultTeamId', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('photoURL' in data) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 1000))
+        && isValidId(data.defaultTeamId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStar(data) {
+      return data.keys().hasAll(['sceneId', 'createdAt'])
+        && data.keys().hasOnly(['sceneId', 'createdAt'])
+        && isValidId(data.sceneId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMembership(data) {
+      return data.keys().hasAll(['teamId', 'teamName', 'role', 'joinedAt'])
+        && data.keys().hasOnly(['teamId', 'teamName', 'role', 'joinedAt'])
+        && isValidId(data.teamId)
+        && data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 100
+        && data.role in ['owner', 'editor', 'viewer']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidTeam(data) {
+      return data.keys().hasAll(['name', 'ownerId', 'isPersonal', 'createdAt'])
+        && data.keys().hasOnly(['name', 'ownerId', 'isPersonal', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && isValidId(data.ownerId)
+        && data.isPersonal is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTeamMember(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'joinedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'inviteId', 'joinedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['owner', 'editor', 'viewer']
+        && (!('inviteId' in data) || data.inviteId == null || isValidId(data.inviteId))
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidTeamInvite(data) {
+      return data.keys().hasAll(['teamId', 'teamName', 'role', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['teamId', 'teamName', 'role', 'createdBy', 'createdAt'])
+        && isValidId(data.teamId)
+        && data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 100
+        && data.role in ['editor', 'viewer']
+        && isValidId(data.createdBy)
+        && data.createdBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFolder(data) {
+      return data.keys().hasAll(['teamId', 'name', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['teamId', 'name', 'color', 'createdAt', 'updatedAt'])
+        && isValidId(data.teamId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.color is string && data.color.size() >= 4 && data.color.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScene(data) {
+      return data.keys().hasAll([
+          'teamId', 'ownerId', 'title', 'searchText', 'thumbnailSvg',
+          'slideOrder', 'hiddenSlideIds', 'chunkCount', 'schemaVersion',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teamId', 'folderId', 'ownerId', 'title', 'searchText', 'thumbnailSvg',
+          'slideOrder', 'hiddenSlideIds', 'chunkCount', 'schemaVersion',
+          'viewBackgroundColor', 'gridModeEnabled', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.teamId)
+        && (!('folderId' in data) || data.folderId == null || isValidId(data.folderId))
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.searchText is string && data.searchText.size() <= 4000
+        && data.thumbnailSvg is string && data.thumbnailSvg.size() <= 50000
+        && data.slideOrder is list && data.slideOrder.size() <= 200
+        && (data.slideOrder.size() == 0 || data.slideOrder[0] is string)
+        && data.hiddenSlideIds is list && data.hiddenSlideIds.size() <= 200
+        && (data.hiddenSlideIds.size() == 0 || data.hiddenSlideIds[0] is string)
+        && data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 50
+        && data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10
+        && (!('viewBackgroundColor' in data) || data.viewBackgroundColor == null || (data.viewBackgroundColor is string && data.viewBackgroundColor.size() <= 32))
+        && (!('gridModeEnabled' in data) || data.gridModeEnabled is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSceneChunk(data) {
+      return data.keys().hasAll(['index', 'elementsJson'])
+        && data.keys().hasOnly(['index', 'elementsJson'])
+        && data.index is int && data.index >= 0 && data.index <= 50
+        && data.elementsJson is string && data.elementsJson.size() >= 2 && data.elementsJson.size() <= 800000;
+    }
+
+    function isValidSceneFile(data) {
+      return data.keys().hasAll(['fileId', 'mimeType', 'dataURL', 'created'])
+        && data.keys().hasOnly(['fileId', 'mimeType', 'dataURL', 'created'])
+        && isValidId(data.fileId)
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 64
+        && data.dataURL is string && data.dataURL.size() >= 5 && data.dataURL.size() <= 800000
+        && data.created is int && data.created >= 0;
+    }
+
+    function isValidSceneVersion(data) {
+      return data.keys().hasAll(['name', 'authorId', 'authorName', 'elementsJson', 'isAutosave', 'createdAt'])
+        && data.keys().hasOnly(['name', 'authorId', 'authorName', 'elementsJson', 'isAutosave', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidId(data.authorId)
+        && data.authorId == request.auth.uid
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && data.elementsJson is string && data.elementsJson.size() >= 2 && data.elementsJson.size() <= 800000
+        && data.isAutosave is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCanvasComment(data) {
+      return data.keys().hasAll(['teamId', 'authorId', 'authorName', 'x', 'y', 'text', 'resolved', 'createdAt'])
+        && data.keys().hasOnly(['teamId', 'authorId', 'authorName', 'elementId', 'x', 'y', 'text', 'resolved', 'createdAt'])
+        && isValidId(data.teamId)
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && (!('elementId' in data) || data.elementId == null || isValidId(data.elementId))
+        && (data.x is int || data.x is float)
+        && (data.y is int || data.y is float)
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && data.resolved is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCommentReply(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'text', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'text', 'createdAt'])
+        && isValidId(data.authorId)
+        && data.authorId == request.auth.uid
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidShareRecord(data) {
+      return data.keys().hasAll(['teamId', 'sceneId', 'title', 'createdBy', 'ciphertext', 'iv', 'revoked', 'createdAt'])
+        && data.keys().hasOnly(['teamId', 'sceneId', 'title', 'createdBy', 'ciphertext', 'iv', 'revoked', 'createdAt'])
+        && isValidId(data.teamId)
+        && isValidId(data.sceneId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && isValidId(data.createdBy)
+        && data.createdBy == request.auth.uid
+        && data.ciphertext is string && data.ciphertext.size() >= 1 && data.ciphertext.size() <= 900000
+        && data.iv is string && data.iv.size() >= 8 && data.iv.size() <= 64
+        && data.revoked is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTeamLibrary(data) {
+      return data.keys().hasAll(['teamId', 'name', 'itemsJson', 'createdBy', 'updatedAt'])
+        && data.keys().hasOnly(['teamId', 'name', 'itemsJson', 'createdBy', 'updatedAt'])
+        && isValidId(data.teamId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.itemsJson is string && data.itemsJson.size() >= 2 && data.itemsJson.size() <= 800000
+        && isValidId(data.createdBy)
+        && data.updatedAt is timestamp;
+    }
+
+    // Users & per-user subcollections
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow create: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId
+        && isValidUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'defaultTeamId']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+
+      match /stars/{sceneId} {
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(sceneId) && request.auth.uid == userId;
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(sceneId) && request.auth.uid == userId
+          && isValidStar(incoming()) && incoming().sceneId == sceneId && incoming().createdAt == request.time;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(sceneId) && request.auth.uid == userId;
+      }
+
+      match /memberships/{teamId} {
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(teamId) && request.auth.uid == userId;
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(teamId) && request.auth.uid == userId
+          && isValidMembership(incoming())
+          && incoming().teamId == teamId
+          && incoming().joinedAt == request.time
+          && existsAfter(memberPath(teamId, userId))
+          && getAfter(memberPath(teamId, userId)).data.role == incoming().role;
+        allow update: if isVerifiedUser() && isValidId(userId) && isValidId(teamId) && request.auth.uid == userId
+          && isValidMembership(incoming())
+          && incoming().teamId == existing().teamId
+          && incoming().joinedAt == existing().joinedAt
+          && exists(memberPath(teamId, userId))
+          && getTeamRole(teamId) == incoming().role
+          && incoming().diff(existing()).affectedKeys().hasOnly(['teamName', 'role']);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(teamId) && request.auth.uid == userId;
+      }
+    }
+
+    // Teams & RBAC members
+    match /teams/{teamId} {
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(teamId) && isTeamMember(teamId);
+      allow create: if isVerifiedUser() && isValidId(teamId)
+        && isValidTeam(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(teamId)
+        && isValidTeam(incoming())
+        && isTeamOwner(teamId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().isPersonal == existing().isPersonal
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name']);
+      allow delete: if isVerifiedUser() && isValidId(teamId) && isTeamOwner(teamId);
+
+      match /members/{memberId} {
+        allow list: if isSignedIn() && isValidId(teamId) && isTeamMember(teamId);
+        allow get: if isSignedIn() && isValidId(teamId) && isValidId(memberId) && isTeamMember(teamId);
+        allow create: if isVerifiedUser() && isValidId(teamId) && isValidId(memberId)
+          && isValidTeamMember(incoming())
+          && incoming().uid == memberId
+          && incoming().joinedAt == request.time
+          && (
+            (memberId == request.auth.uid
+              && incoming().role == 'owner'
+              && getAfter(/databases/$(database)/documents/teams/$(teamId)).data.ownerId == request.auth.uid)
+            || isTeamOwner(teamId)
+            || (memberId == request.auth.uid
+              && 'inviteId' in incoming()
+              && incoming().inviteId is string
+              && exists(/databases/$(database)/documents/teamInvites/$(incoming().inviteId))
+              && get(/databases/$(database)/documents/teamInvites/$(incoming().inviteId)).data.teamId == teamId
+              && get(/databases/$(database)/documents/teamInvites/$(incoming().inviteId)).data.role == incoming().role)
+          );
+        allow update: if isVerifiedUser() && isValidId(teamId) && isValidId(memberId)
+          && isValidTeamMember(incoming())
+          && isTeamOwner(teamId)
+          && incoming().uid == existing().uid
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['role']);
+        allow delete: if isVerifiedUser() && isValidId(teamId) && isValidId(memberId)
+          && (isTeamOwner(teamId) || request.auth.uid == memberId);
+      }
+    }
+
+    // Team invites
+    match /teamInvites/{inviteId} {
+      allow get: if isSignedIn() && isValidId(inviteId);
+      allow list: if isSignedIn() && resource.data.createdBy == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(inviteId)
+        && isValidTeamInvite(incoming())
+        && isTeamOwner(incoming().teamId)
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(inviteId) && isTeamOwner(existing().teamId);
+    }
+
+    // Folders
+    match /folders/{folderId} {
+      allow list: if isSignedIn() && isTeamMember(resource.data.teamId);
+      allow get: if isSignedIn() && isValidId(folderId) && isTeamMember(existing().teamId);
+      allow create: if isVerifiedUser() && isValidId(folderId)
+        && isValidFolder(incoming())
+        && isTeamEditorOrOwner(incoming().teamId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(folderId)
+        && isValidFolder(incoming())
+        && isTeamEditorOrOwner(existing().teamId)
+        && incoming().teamId == existing().teamId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(folderId) && isTeamEditorOrOwner(existing().teamId);
+    }
+
+    // Scenes & subcollections
+    match /scenes/{sceneId} {
+      allow list: if isSignedIn() && isTeamMember(resource.data.teamId);
+      allow get: if isSignedIn() && isValidId(sceneId) && isTeamMember(existing().teamId);
+      allow create: if isVerifiedUser() && isValidId(sceneId)
+        && isValidScene(incoming())
+        && isTeamEditorOrOwner(incoming().teamId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(sceneId)
+        && isValidScene(incoming())
+        && isTeamEditorOrOwner(existing().teamId)
+        && incoming().teamId == existing().teamId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'folderId', 'title', 'searchText', 'thumbnailSvg',
+          'slideOrder', 'hiddenSlideIds', 'chunkCount', 'schemaVersion',
+          'viewBackgroundColor', 'gridModeEnabled', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(sceneId)
+        && (isTeamOwner(existing().teamId) || (isTeamEditorOrOwner(existing().teamId) && existing().ownerId == request.auth.uid));
+
+      match /chunks/{chunkId} {
+        allow list: if isSignedIn() && isTeamMember(sceneTeamId(sceneId));
+        allow get: if isSignedIn() && isValidId(sceneId) && isValidId(chunkId) && isTeamMember(sceneTeamId(sceneId));
+        allow create, update: if isVerifiedUser() && isValidId(sceneId) && isValidId(chunkId)
+          && isValidSceneChunk(incoming())
+          && isTeamEditorOrOwner(sceneTeamIdAfter(sceneId));
+        allow delete: if isVerifiedUser() && isValidId(sceneId) && isValidId(chunkId)
+          && isTeamEditorOrOwner(sceneTeamId(sceneId));
+      }
+
+      match /files/{fileId} {
+        allow list: if isSignedIn() && isTeamMember(sceneTeamId(sceneId));
+        allow get: if isSignedIn() && isValidId(sceneId) && isValidId(fileId) && isTeamMember(sceneTeamId(sceneId));
+        allow create, update: if isVerifiedUser() && isValidId(sceneId) && isValidId(fileId)
+          && isValidSceneFile(incoming())
+          && isTeamEditorOrOwner(sceneTeamIdAfter(sceneId));
+        allow delete: if isVerifiedUser() && isValidId(sceneId) && isValidId(fileId)
+          && isTeamEditorOrOwner(sceneTeamId(sceneId));
+      }
+
+      match /versions/{versionId} {
+        allow list: if isSignedIn() && isTeamMember(sceneTeamId(sceneId));
+        allow get: if isSignedIn() && isValidId(sceneId) && isValidId(versionId) && isTeamMember(sceneTeamId(sceneId));
+        allow create: if isVerifiedUser() && isValidId(sceneId) && isValidId(versionId)
+          && isValidSceneVersion(incoming())
+          && isTeamEditorOrOwner(sceneTeamId(sceneId))
+          && incoming().createdAt == request.time;
+        allow delete: if isVerifiedUser() && isValidId(sceneId) && isValidId(versionId)
+          && isTeamEditorOrOwner(sceneTeamId(sceneId));
+      }
+
+      match /comments/{commentId} {
+        allow list: if isSignedIn() && isTeamMember(sceneTeamId(sceneId));
+        allow get: if isSignedIn() && isValidId(sceneId) && isValidId(commentId) && isTeamMember(sceneTeamId(sceneId));
+        allow create: if isVerifiedUser() && isValidId(sceneId) && isValidId(commentId)
+          && isValidCanvasComment(incoming())
+          && incoming().authorId == request.auth.uid
+          && incoming().teamId == sceneTeamId(sceneId)
+          && isTeamMember(incoming().teamId)
+          && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(sceneId) && isValidId(commentId)
+          && isValidCanvasComment(incoming())
+          && isTeamMember(existing().teamId)
+          && (existing().authorId == request.auth.uid || isTeamEditorOrOwner(existing().teamId))
+          && incoming().teamId == existing().teamId
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'text', 'x', 'y', 'elementId']);
+        allow delete: if isVerifiedUser() && isValidId(sceneId) && isValidId(commentId)
+          && (existing().authorId == request.auth.uid || isTeamOwner(existing().teamId));
+
+        match /replies/{replyId} {
+          allow list: if isSignedIn() && isTeamMember(sceneTeamId(sceneId));
+          allow get: if isSignedIn() && isValidId(sceneId) && isValidId(commentId) && isValidId(replyId)
+            && isTeamMember(sceneTeamId(sceneId));
+          allow create: if isVerifiedUser() && isValidId(sceneId) && isValidId(commentId) && isValidId(replyId)
+            && isValidCommentReply(incoming())
+            && isTeamMember(sceneTeamId(sceneId))
+            && incoming().createdAt == request.time;
+          allow delete: if isVerifiedUser() && isValidId(sceneId) && isValidId(commentId) && isValidId(replyId)
+            && (existing().authorId == request.auth.uid || isTeamOwner(sceneTeamId(sceneId)));
+        }
+      }
+    }
+
+    // Encrypted read-only share snapshots
+    match /shares/{shareId} {
+      allow get: if isValidId(shareId) && existing().revoked == false;
+      allow list: if isSignedIn() && resource.data.createdBy == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(shareId)
+        && isValidShareRecord(incoming())
+        && isTeamEditorOrOwner(incoming().teamId)
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(shareId)
+        && isValidShareRecord(incoming())
+        && (existing().createdBy == request.auth.uid || isTeamOwner(existing().teamId))
+        && incoming().teamId == existing().teamId
+        && incoming().sceneId == existing().sceneId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['revoked']);
+      allow delete: if isVerifiedUser() && isValidId(shareId)
+        && (existing().createdBy == request.auth.uid || isTeamOwner(existing().teamId));
+    }
+
+    // Team shape libraries
+    match /libraries/{libraryId} {
+      allow list: if isSignedIn() && isTeamMember(resource.data.teamId);
+      allow get: if isSignedIn() && isValidId(libraryId) && isTeamMember(existing().teamId);
+      allow create: if isVerifiedUser() && isValidId(libraryId)
+        && isValidTeamLibrary(incoming())
+        && isTeamEditorOrOwner(incoming().teamId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(libraryId)
+        && isValidTeamLibrary(incoming())
+        && isTeamEditorOrOwner(existing().teamId)
+        && incoming().teamId == existing().teamId
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'itemsJson', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(libraryId) && isTeamEditorOrOwner(existing().teamId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "DiaDraw Studio",
+  "description": "Collaborative hand-drawn whiteboard studio with local-first storage, Firebase team workspaces, end-to-end encrypted live rooms, frame slide presentations, shape libraries, and Gemini AI diagramming.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

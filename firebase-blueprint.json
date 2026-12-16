@@ -1,0 +1,268 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and personal workspace pointer.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "defaultTeamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "defaultTeamId", "createdAt"]
+    },
+    "UserStar": {
+      "title": "UserStar",
+      "description": "Per-user starred scene pointer.",
+      "type": "object",
+      "properties": {
+        "sceneId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sceneId", "createdAt"]
+    },
+    "UserMembership": {
+      "title": "UserMembership",
+      "description": "User's team membership index for fast workspace switching.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teamName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["owner", "editor", "viewer"] },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teamId", "teamName", "role", "joinedAt"]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Collaborative workspace team.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPersonal": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerId", "isPersonal", "createdAt"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Team membership role record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "editor", "viewer"] },
+        "inviteId": { "type": "string", "maxLength": 128 },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "joinedAt"]
+    },
+    "TeamInvite": {
+      "title": "TeamInvite",
+      "description": "Single-use or revocable team invitation token.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teamName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["editor", "viewer"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teamId", "teamName", "role", "createdBy", "createdAt"]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "Team workspace folder.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "color": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teamId", "name", "color", "createdAt", "updatedAt"]
+    },
+    "Scene": {
+      "title": "Scene",
+      "description": "Cloud whiteboard scene metadata and presentation configuration.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "folderId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "searchText": { "type": "string", "maxLength": 4000 },
+        "thumbnailSvg": { "type": "string", "maxLength": 50000 },
+        "slideOrder": { "type": "array" },
+        "hiddenSlideIds": { "type": "array" },
+        "chunkCount": { "type": "integer" },
+        "schemaVersion": { "type": "integer" },
+        "viewBackgroundColor": { "type": "string", "maxLength": 32 },
+        "gridModeEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teamId", "ownerId", "title", "searchText", "thumbnailSvg", "slideOrder", "hiddenSlideIds", "chunkCount", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "SceneChunk": {
+      "title": "SceneChunk",
+      "description": "Chunk of serialized canvas elements under 800 KB.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "integer" },
+        "elementsJson": { "type": "string", "maxLength": 800000 }
+      },
+      "required": ["index", "elementsJson"]
+    },
+    "SceneFile": {
+      "title": "SceneFile",
+      "description": "Embedded image asset attached to a scene.",
+      "type": "object",
+      "properties": {
+        "fileId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "mimeType": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "dataURL": { "type": "string", "maxLength": 800000 },
+        "created": { "type": "integer" }
+      },
+      "required": ["fileId", "mimeType", "dataURL", "created"]
+    },
+    "SceneVersion": {
+      "title": "SceneVersion",
+      "description": "Named or autosaved scene history snapshot.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "elementsJson": { "type": "string", "maxLength": 800000 },
+        "isAutosave": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "authorId", "authorName", "elementsJson", "isAutosave", "createdAt"]
+    },
+    "CanvasComment": {
+      "title": "CanvasComment",
+      "description": "Element-anchored or canvas-pinned comment thread.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "elementId": { "type": "string", "maxLength": 128 },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teamId", "authorId", "authorName", "x", "y", "text", "resolved", "createdAt"]
+    },
+    "CommentReply": {
+      "title": "CommentReply",
+      "description": "Reply within a canvas comment thread.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "text", "createdAt"]
+    },
+    "ShareRecord": {
+      "title": "ShareRecord",
+      "description": "End-to-end encrypted read-only snapshot share.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sceneId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ciphertext": { "type": "string", "minLength": 1, "maxLength": 900000 },
+        "iv": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "revoked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teamId", "sceneId", "title", "createdBy", "ciphertext", "iv", "revoked", "createdAt"]
+    },
+    "TeamLibrary": {
+      "title": "TeamLibrary",
+      "description": "Team-shared custom shape library.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "itemsJson": { "type": "string", "minLength": 2, "maxLength": 800000 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teamId", "name", "itemsJson", "createdBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile isolated strictly to the owner."
+    },
+    "/users/{userId}/stars/{sceneId}": {
+      "schema": { "$ref": "#/entities/UserStar" },
+      "description": "Per-user starred scenes."
+    },
+    "/users/{userId}/memberships/{teamId}": {
+      "schema": { "$ref": "#/entities/UserMembership" },
+      "description": "User team membership index."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Team workspace root."
+    },
+    "/teams/{teamId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Team member roles (owner, editor, viewer)."
+    },
+    "/teamInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/TeamInvite" },
+      "description": "Team invite tokens."
+    },
+    "/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/Folder" },
+      "description": "Team workspace folders."
+    },
+    "/scenes/{sceneId}": {
+      "schema": { "$ref": "#/entities/Scene" },
+      "description": "Cloud whiteboard scene metadata."
+    },
+    "/scenes/{sceneId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/SceneChunk" },
+      "description": "Chunked scene elements."
+    },
+    "/scenes/{sceneId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/SceneFile" },
+      "description": "Scene embedded image assets."
+    },
+    "/scenes/{sceneId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/SceneVersion" },
+      "description": "Version history snapshots."
+    },
+    "/scenes/{sceneId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/CanvasComment" },
+      "description": "Element-anchored canvas comments."
+    },
+    "/scenes/{sceneId}/comments/{commentId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/CommentReply" },
+      "description": "Replies on canvas comments."
+    },
+    "/shares/{shareId}": {
+      "schema": { "$ref": "#/entities/ShareRecord" },
+      "description": "End-to-end encrypted read-only share snapshots."
+    },
+    "/libraries/{libraryId}": {
+      "schema": { "$ref": "#/entities/TeamLibrary" },
+      "description": "Team-shared custom shape libraries."
+    }
+  }
+}
