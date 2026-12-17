@@ -56,7 +56,7 @@ export function unchunkElements<T>(chunks: readonly string[]): T[] {
 }
 
 /**
- * Deterministic per-element conflict resolution matching Excalidraw's reconciliation:
+ * Deterministic per-element conflict resolution matching canvas reconciliation:
  * higher `version` wins; on equal `version`, lower `versionNonce` wins.
  */
 export function mergeElementsByVersion<T extends VersionedElement>(

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import {
   X,
@@ -13,18 +13,18 @@ import {
   ArrowRight,
   Info,
 } from "lucide-react";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import {
-  convertToExcalidrawElements,
+  type CanvasImperativeAPI,
+  convertToCanvasElements,
   exportToBlob,
   getNonDeletedElements,
-  parseMermaidToExcalidraw,
-} from "../lib/excalidrawAdapter";
+  parseMermaidToCanvas,
+} from "../lib/canvasAdapter";
 
 interface AiStudioModalProps {
   open: boolean;
   onClose: () => void;
-  api: ExcalidrawImperativeAPI | null;
+  api: CanvasImperativeAPI | null;
   user: User | null;
   onSignIn: () => void;
   isDark: boolean;
@@ -235,6 +235,7 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Wireframe-to-Code state
   const [codeInstruction, setCodeInstruction] = useState("");
@@ -244,7 +245,21 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
   const [generatedSummary, setGeneratedSummary] = useState("");
   const [copiedCode, setCopiedCode] = useState(false);
 
+  useEffect(() => {
+    if (!open) {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      setLoading(false);
+    }
+  }, [open]);
+
   if (!open) return null;
+
+  const handleCancelRequest = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setLoading(false);
+  };
 
   const insertMermaidToCanvas = async (code: string) => {
     if (!api) return;
@@ -255,11 +270,11 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
     const mermaid = await getMermaid(isDark);
     await mermaid.parse(trimmed);
 
-    const { elements, files } = await parseMermaidToExcalidraw(trimmed, {
+    const { elements, files } = await parseMermaidToCanvas(trimmed, {
       themeVariables: { fontSize: "18px" },
     });
 
-    const converted = convertToExcalidrawElements(elements);
+    const converted = convertToCanvasElements(elements);
     const existing = api.getSceneElements();
 
     // Offset slightly if canvas already has shapes
@@ -294,6 +309,11 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
     }
     if (!prompt.trim()) return;
 
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 60_000);
+
     setLoading(true);
     setError(null);
     setInfoMsg(null);
@@ -317,6 +337,7 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
             previousMermaid: candidate || undefined,
             parseError: parseErrMsg || undefined,
           }),
+          signal: controller.signal,
         });
 
         const data = (await res.json()) as {
@@ -349,8 +370,16 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
         setError(`Mermaid syntax validation failed: ${parseErrMsg}`);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "AI diagram request failed.");
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setError("Diagram generation cancelled or timed out. Please try again.");
+      } else {
+        setError(err instanceof Error ? err.message : "AI diagram request failed.");
+      }
     } finally {
+      clearTimeout(timeoutId);
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setLoading(false);
     }
   };
@@ -384,6 +413,11 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
       setError("Draw a wireframe on the canvas first (boxes, buttons, inputs, text).");
       return;
     }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 60_000);
 
     setLoading(true);
     setError(null);
@@ -424,6 +458,7 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
           imageBase64: base64,
           instruction: codeInstruction.trim() || undefined,
         }),
+        signal: controller.signal,
       });
 
       const data = (await res.json()) as {
@@ -443,8 +478,16 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
       setGeneratedPreviewHtml(data.previewHtml || "");
       setGeneratedSummary(data.summary || "");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate code.");
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setError("Wireframe conversion cancelled or timed out. Please try again.");
+      } else {
+        setError(err instanceof Error ? err.message : "Failed to generate code.");
+      }
     } finally {
+      clearTimeout(timeoutId);
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setLoading(false);
     }
   };
@@ -594,23 +637,34 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
                       </button>
                     ))}
                   </div>
-                  <button
-                    type="submit"
-                    disabled={loading || !prompt.trim()}
-                    className="h-9 px-4 inline-flex items-center gap-2 rounded-lg bg-[#6965db] hover:bg-[#5b57d1] disabled:opacity-50 text-white text-xs font-semibold transition-colors"
-                  >
-                    {loading ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        Synthesizing...
-                      </>
-                    ) : (
-                      <>
-                        <Wand2 className="w-3.5 h-3.5" />
-                        Generate & Validate
-                      </>
+                  <div className="flex items-center gap-2">
+                    {loading && (
+                      <button
+                        type="button"
+                        onClick={handleCancelRequest}
+                        className="h-9 px-3 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] text-xs font-medium hover:bg-[#f1f3f5] dark:hover:bg-[#232329]"
+                      >
+                        Cancel
+                      </button>
                     )}
-                  </button>
+                    <button
+                      type="submit"
+                      disabled={loading || !prompt.trim()}
+                      className="h-9 px-4 inline-flex items-center gap-2 rounded-lg bg-[#6965db] hover:bg-[#5b57d1] disabled:opacity-50 text-white text-xs font-semibold transition-colors"
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          Synthesizing...
+                        </>
+                      ) : (
+                        <>
+                          <Wand2 className="w-3.5 h-3.5" />
+                          Generate & Validate
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </form>
 
@@ -629,13 +683,26 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <textarea
-                  value={mermaidCode}
-                  onChange={(e) => setMermaidCode(e.target.value)}
-                  rows={8}
-                  spellCheck={false}
-                  className="w-full p-3 text-xs font-mono rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#121212] outline-none focus:border-[#6965db]"
-                />
+                <div className="relative">
+                  <textarea
+                    value={mermaidCode}
+                    onChange={(e) => setMermaidCode(e.target.value)}
+                    rows={8}
+                    spellCheck={false}
+                    readOnly={loading}
+                    className={`w-full p-3 text-xs font-mono rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#121212] outline-none focus:border-[#6965db] transition-opacity ${
+                      loading ? "opacity-45" : ""
+                    }`}
+                  />
+                  {loading && (
+                    <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-white/40 dark:bg-[#121212]/40 backdrop-blur-[1px]">
+                      <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#1b1b1f] text-xs font-medium shadow-xs">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#6965db]" />
+                        <span>Synthesizing & validating Mermaid...</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -701,6 +768,15 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
                   placeholder="Optional refinement (e.g., Make it a SaaS pricing table with 3 tiers)"
                   className="flex-1 h-9 px-3 text-xs rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#121212] outline-none focus:border-[#6965db]"
                 />
+                {loading && (
+                  <button
+                    type="button"
+                    onClick={handleCancelRequest}
+                    className="h-9 px-3 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] text-xs font-medium hover:bg-[#f1f3f5] dark:hover:bg-[#232329] shrink-0"
+                  >
+                    Cancel
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleWireframeToCode}

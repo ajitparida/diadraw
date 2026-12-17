@@ -11,7 +11,7 @@ All generative AI requests flow exclusively through authenticated Express routes
 | Control | Implementation (`server.ts`) |
 | :--- | :--- |
 | **Authentication** | `requireFirebaseAuth` validates `Authorization: Bearer <idToken>` using `firebase-admin/auth` (`getAuth(adminApp).verifyIdToken(token)`). Returns `401` if missing/invalid, `503` if Firebase Admin is uninitialized. |
-| **Model & SDK** | `@google/genai` (`ai.interactions.create`) targeting `GEMINI_MODEL \|\| "gemini-4-hydrogen"` with `store: false` (zero server-side interaction retention) and `User-Agent: "aistudio-build"`. |
+| **Model & SDK** | `@google/genai` (`ai.interactions.create`) targeting `GEMINI_MODEL \|\| "gemini-3.5-flash-lite"` (automatically falling back to `gemini-3.5-flash-lite` on `429`/`503` if overridden, and setting `thinking_level: "low"` for `gemini-4-*`), with `store: false` and `User-Agent: "aistudio-build"`. |
 | **Structured Output** | Strictly uses JSON-schema `response_format` (`mime_type: "application/json"`) so downstream parsers receive predictable typed objects rather than freeform prose. |
 | **Rate Limiting** | In-memory per-UID sliding window (`rateBuckets`): **20 requests/hour** on `/api/ai/text-to-diagram` and **10 requests/hour** on `/api/ai/wireframe-to-code` (`429` when exceeded). |
 | **Timeouts & Body Caps** | Express JSON body limit `6mb`; `AbortController` + `Promise.race` aborts any Gemini interaction exceeding **55 seconds** (`55_000 ms`). |
@@ -55,7 +55,7 @@ sequenceDiagram
     end
   end
   User->>UI: Click "Insert onto Canvas"
-  UI->>UI: parseMermaidToExcalidraw() -> convertToExcalidrawElements()
+  UI->>UI: parseMermaidToCanvas() -> convertToCanvasElements()
 ```
 
 ### Verification Stages
@@ -71,8 +71,8 @@ sequenceDiagram
 3. **Browser-Side AST Parse (`mermaid@12.4.1`)**:
    - Even structurally valid Mermaid text can fail diagram-specific grammar rules (e.g., invalid edge tokens). `AiStudioModal` lazily loads `mermaid`, configures `securityLevel: "strict"`, and runs `await mermaid.parse(candidate)`.
    - On failure, the client automatically runs a second `/api/ai/text-to-diagram` pass carrying `{ previousMermaid, parseError }`, allowing up to **4 total repair iterations** (2 client rounds × 2 server attempts) before surfacing the editable Mermaid source and parser diagnostic.
-4. **Canvas Insertion (`parseMermaidToExcalidraw`)**:
-   - Uses `@excalidraw/mermaid-to-excalidraw` + `convertToExcalidrawElements`:
+4. **Canvas Insertion (`parseMermaidToCanvas`)**:
+   - Uses `parseMermaidToCanvas` + `convertToCanvasElements` via `canvasAdapter.ts`:
      - **Editable native shapes & arrows**: `flowchart` / `graph`, `sequenceDiagram`, `classDiagram`.
      - **Embedded SVG image elements**: `erDiagram`, `stateDiagram-v2`, `gantt`, and other Mermaid families.
    - Non-empty canvases automatically offset inserted elements relative to the current viewport (`-scrollX + 120`, `-scrollY + 100`) and smoothly scroll to fit (`api.scrollToContent(..., { fitToViewport: true, animate: true })`).
@@ -104,10 +104,10 @@ flowchart LR
 
 Contributors and automated coding agents working on this repository should preserve the following architectural invariants:
 
-1. **Canvas Boundary (`src/lib/excalidrawAdapter.ts`)**:
-   - Import Excalidraw APIs and heavy converters (`@excalidraw/excalidraw`, `@excalidraw/mermaid-to-excalidraw`, `jspdf`) through `excalidrawAdapter.ts` rather than scattering direct imports across components.
+1. **Canvas Boundary (`src/lib/canvasAdapter.ts`)**:
+   - Import canvas engine APIs and heavy converters (`SketchCanvas`, `parseMermaidToCanvas`, `jspdf`) through `canvasAdapter.ts` rather than scattering direct imports across components.
 2. **React Loop Prevention (`src/App.tsx`)**:
-   - Never pass un-memoized inline `onChange` / `excalidrawAPI` / `UIOptions` objects or call React `setState` unconditionally inside `handleCanvasChange`. Read volatile state through synced refs and guard programmatic scene updates with `isRemoteUpdateRef` + `CaptureUpdateAction.NEVER`.
+   - Never pass un-memoized inline `onChange` / canvas API / `UIOptions` objects or call React `setState` unconditionally inside `handleCanvasChange`. Read volatile state through synced refs and guard programmatic scene updates with `isRemoteUpdateRef` + `CaptureUpdateAction.NEVER`.
 3. **Persistence Integrity (`src/lib/cloudWorkspace.ts`, `src/lib/localDb.ts`)**:
    - Never truncate scene JSON or version snapshots silently—chunk scene elements cleanly via `chunkElements(..., 700_000)` and reject snapshots exceeding Firestore's 800 KB per-document cap after pruning deleted elements.
    - Always update `LocalSceneRecord` (`teamId`, `folderId`, `chunkCount`, `dirty`) when a cloud write fails offline so `online` recovery writes back to the exact scene and deletes stale trailing chunks.

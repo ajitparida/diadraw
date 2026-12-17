@@ -10,9 +10,9 @@ DiaDraw Studio runs as a unified Node.js service (`server.ts`) that serves the R
 
 ```mermaid
 flowchart LR
-  subgraph Browser["Browser (React 19 + Excalidraw 0.18.1)"]
+  subgraph Browser["Browser (React 19 + SketchCanvas Engine)"]
     UI["Studio UI & Panels<br/>(Lazy Modals + Drawers)"]
-    Canvas["Excalidraw Imperative API<br/>(Ref-Stable Adapter)"]
+    Canvas["Canvas Imperative API<br/>(Ref-Stable Adapter)"]
     IDB["IndexedDB<br/>(diadraw-studio-db)"]
     Crypto["Web Crypto<br/>(AES-GCM 256-bit)"]
     RoomCli["EncryptedRoomClient"]
@@ -32,7 +32,7 @@ flowchart LR
   subgraph Cloud["Google Cloud & Firebase"]
     FBAuth["Firebase Auth<br/>(Google Sign-In)"]
     Firestore["Cloud Firestore<br/>(firestore.rules RBAC)"]
-    Gemini["Gemini Interactions API<br/>(gemini-4-hydrogen)"]
+    Gemini["Gemini Interactions API<br/>(gemini-3.5-flash-lite)"]
   end
 
   Browser <-->|ID Token + Scene Data| FBAuth
@@ -45,15 +45,15 @@ flowchart LR
 
 ---
 
-## 2. Frontend Architecture & Loop-Free Excalidraw Integration
+## 2. Frontend Architecture & Loop-Free SketchCanvas Integration
 
-Integrating `@excalidraw/excalidraw` inside React 19 requires strict separation between high-frequency canvas pointer/drawing events and React component re-renders. Unstable `onChange` / `excalidrawAPI` callbacks or unconditional `setState` inside `onChange` will trigger `Maximum update depth exceeded` errors.
+Integrating the vector sketch canvas inside React 19 requires strict separation between high-frequency canvas pointer/drawing events and React component re-renders. Unstable `onChange` / canvas API callbacks or unconditional `setState` inside `onChange` will trigger `Maximum update depth exceeded` errors.
 
-### Core Stability Guarantees (`src/App.tsx`, `src/lib/excalidrawAdapter.ts`)
+### Core Stability Guarantees (`src/App.tsx`, `src/lib/canvasAdapter.ts`)
 
 1. **Single-Mount Imperative API Handle**:
-   - `handleExcalidrawAPI` is memoized (`useCallback(..., [])`) and guards `setExcalidrawAPI((prev) => (prev === api ? prev : api))`.
-   - Event handlers read the latest API via `excalidrawAPIRef` and mutable studio state (`activeSceneId`, `sceneTitle`, `slideOrder`, `hiddenSlideIds`, `activeTeamId`, `activeTeamRole`, `isRoomActive`, `followingPeerUid`, `placingPin`, `presenting`) via synced refs so `handleCanvasChange`, `schedulePersist`, `handlePointerUpdate`, and `handleLibraryChange` retain stable identities across renders.
+   - `handleCanvasAPI` is memoized (`useCallback(..., [])`) and guards `setCanvasAPI((prev) => (prev === api ? prev : api))`.
+   - Event handlers read the latest API via `canvasAPIRef` and mutable studio state (`activeSceneId`, `sceneTitle`, `slideOrder`, `hiddenSlideIds`, `activeTeamId`, `activeTeamRole`, `isRoomActive`, `followingPeerUid`, `placingPin`, `presenting`) via synced refs so `handleCanvasChange`, `schedulePersist`, `handlePointerUpdate`, and `handleLibraryChange` retain stable identities across renders.
 2. **Echo-Suppression Guard (`isRemoteUpdateRef` + `CaptureUpdateAction.NEVER`)**:
    - Remote live-room reconciliations, version restores, and scene loads set `isRemoteUpdateRef.current = true` and call `api.updateScene({ ..., captureUpdate: CaptureUpdateAction.NEVER })`.
    - `handleCanvasChange` exits immediately when `isRemoteUpdateRef.current` is `true`, preventing remote updates from re-broadcasting back to peers or overwriting undo history.
@@ -62,11 +62,11 @@ Integrating `@excalidraw/excalidraw` inside React 19 requires strict separation 
 4. **Throttled Comment Pin Projection (`requestAnimationFrame`)**:
    - `CommentsOverlay` projects canvas coordinates to viewport coordinates via `sceneCoordsToViewportCoords`. When a cloud scene has active comments and is not presenting, `handleCanvasChange` coalesces pan/zoom repaints to one `viewportTick` increment per animation frame (`viewportRafRef`).
 5. **Memoized Canvas Children & Static Options**:
-   - `EXCALIDRAW_UI_OPTIONS` is hoisted at module scope and `<StudioCanvasChildren>` is wrapped in `React.memo` so `<Excalidraw>` never receives fresh object/element identities unnecessarily.
+   - `CANVAS_UI_OPTIONS` is hoisted at module scope and `<StudioCanvasChildren>` is wrapped in `React.memo` so `<SketchCanvas>` never receives fresh object/element identities unnecessarily.
 6. **Code-Splitting & Bundle Strategy (`vite.config.ts`)**:
    - Heavy secondary modals (`AiStudioModal`, `ShareAndTeamModal`, `ExportModal`, `AboutModal`) are loaded via `React.lazy` under `<Suspense fallback={null}>`.
    - `mermaid` and `jspdf` are dynamically `import()`-ed only when invoking Mermaid conversion or PDF slide export.
-   - `vite.config.ts` splits `node_modules/firebase` + `@firebase` into a `firebase` chunk and `@excalidraw/excalidraw` into an `excalidraw` chunk.
+   - `vite.config.ts` splits `node_modules/firebase` + `@firebase` into a `firebase` chunk and the vector sketch engine into a `canvas-engine` chunk.
 
 ---
 
@@ -144,4 +144,4 @@ Full schema contracts live in [`firebase-blueprint.json`](../firebase-blueprint.
   - `/versions/{versionId}` (manual checkpoints & 10-min autosaves, max 800 KB)
   - `/comments/{commentId}` + `/replies/{replyId}` (coordinate/element-pinned threads)
 - `/shares/{shareId}` — AES-GCM encrypted public snapshots
-- `/libraries/{libraryId}` — Shared team `.excalidrawlib` shape collections (max 800 KB)
+- `/libraries/{libraryId}` — Shared team `.diadrawlib` shape collections (max 800 KB)

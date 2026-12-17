@@ -1,4 +1,4 @@
-import { convertToExcalidrawElements } from "../lib/excalidrawAdapter";
+import { convertToCanvasElements } from "../lib/canvasAdapter";
 
 export interface BuiltInShapeKit {
   id: string;
@@ -8,7 +8,7 @@ export interface BuiltInShapeKit {
   shapes: {
     id: string;
     label: string;
-    createElements: (offsetX: number, offsetY: number) => ReturnType<typeof convertToExcalidrawElements>;
+    createElements: (offsetX: number, offsetY: number) => ReturnType<typeof convertToCanvasElements>;
   }[];
 }
 
@@ -23,7 +23,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "api-gateway",
         label: "API Gateway",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "rectangle",
               x,
@@ -42,7 +42,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "microservice",
         label: "Microservice",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "rectangle",
               x,
@@ -61,7 +61,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "database",
         label: "Primary Database",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "ellipse",
               x,
@@ -79,7 +79,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "queue",
         label: "Event Queue",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "rectangle",
               x,
@@ -98,7 +98,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "cache",
         label: "Redis Cache",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "diamond",
               x,
@@ -124,7 +124,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "browser-window",
         label: "Browser Frame",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "rectangle",
               x,
@@ -159,7 +159,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "mobile-shell",
         label: "Mobile Screen",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "rectangle",
               x,
@@ -187,7 +187,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "primary-btn",
         label: "Primary CTA Button",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "rectangle",
               x,
@@ -206,7 +206,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "input-field",
         label: "Form Input",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "rectangle",
               x,
@@ -233,7 +233,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "sticky-yellow",
         label: "Yellow Sticky",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "rectangle",
               x,
@@ -252,7 +252,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "sticky-mint",
         label: "Mint Sticky",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "rectangle",
               x,
@@ -271,7 +271,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "sticky-lavender",
         label: "Lavender Sticky",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "rectangle",
               x,
@@ -290,7 +290,7 @@ export const BUILT_IN_SHAPE_KITS: BuiltInShapeKit[] = [
         id: "slide-frame",
         label: "16:9 Slide Frame",
         createElements: (x, y) =>
-          convertToExcalidrawElements([
+          convertToCanvasElements([
             {
               type: "frame",
               x,

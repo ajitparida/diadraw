@@ -1,11 +1,11 @@
-import { UserIdleState } from "@excalidraw/excalidraw";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type {
-  BinaryFileData,
-  BinaryFiles,
-  Collaborator,
-  SocketId,
-} from "@excalidraw/excalidraw/types";
+import {
+  UserIdleState,
+  type CanvasBinaryFileData,
+  type CanvasBinaryFiles,
+  type CanvasCollaborator,
+  type CanvasElement,
+  type CanvasSocketId,
+} from "./canvasAdapter";
 import { decryptPayload, encryptPayload, importEncryptionKey } from "./crypto";
 import { collectReferencedFileIds, type VersionedElement } from "./chunking";
 
@@ -67,7 +67,7 @@ export class EncryptedRoomClient {
   private cryptoKey: CryptoKey | null = null;
   private sentVersions = new Map<string, { version: number; versionNonce: number }>();
   private sentFileIds = new Set<string>();
-  private collaborators = new Map<SocketId, Collaborator>();
+  private collaborators = new Map<CanvasSocketId, CanvasCollaborator>();
   private peerViewports = new Map<string, PeerViewport>();
   private currentUserState: UserIdleState = UserIdleState.ACTIVE;
   private lastCursorSentAt = 0;
@@ -75,8 +75,8 @@ export class EncryptedRoomClient {
   private closedManually = false;
   private hasConnectedOnce = false;
   private getReconnectState?: () => {
-    elements: readonly ExcalidrawElement[];
-    files: BinaryFiles;
+    elements: readonly CanvasElement[];
+    files: CanvasBinaryFiles;
   };
 
   constructor(
@@ -86,10 +86,10 @@ export class EncryptedRoomClient {
     private name: string,
     private color: { background: string; stroke: string },
     private callbacks: {
-      onRemoteElements: (elements: ExcalidrawElement[]) => void;
-      onRemoteFiles?: (files: BinaryFileData[]) => void;
-      onCollaboratorsChange: (
-        collaborators: Map<SocketId, Collaborator>,
+      onRemoteElements: (elements: CanvasElement[]) => void;
+      onRemoteFiles?: (files: CanvasBinaryFileData[]) => void;
+      onCanvasCollaboratorsChange: (
+        collaborators: Map<CanvasSocketId, CanvasCollaborator>,
         peerViewports: Map<string, PeerViewport>
       ) => void;
       onPeersChange: (peers: RoomPeerInfo[]) => void;
@@ -99,12 +99,12 @@ export class EncryptedRoomClient {
   ) {}
 
   async connect(
-    initialElements: readonly ExcalidrawElement[],
-    initialFiles: BinaryFiles = {},
+    initialElements: readonly CanvasElement[],
+    initialFiles: CanvasBinaryFiles = {},
     broadcastInitialOnOpen = false,
     getReconnectState?: () => {
-      elements: readonly ExcalidrawElement[];
-      files: BinaryFiles;
+      elements: readonly CanvasElement[];
+      files: CanvasBinaryFiles;
     }
   ): Promise<void> {
     this.closedManually = false;
@@ -119,8 +119,8 @@ export class EncryptedRoomClient {
   }
 
   private openSocket(
-    initialElements: readonly ExcalidrawElement[],
-    initialFiles: BinaryFiles,
+    initialElements: readonly CanvasElement[],
+    initialFiles: CanvasBinaryFiles,
     isReconnect: boolean
   ): void {
     this.callbacks.onStatusChange("connecting");
@@ -202,7 +202,7 @@ export class EncryptedRoomClient {
               this.peerViewports.delete(key);
             }
           }
-          this.callbacks.onCollaboratorsChange(
+          this.callbacks.onCanvasCollaboratorsChange(
             new Map(this.collaborators),
             new Map(this.peerViewports)
           );
@@ -212,7 +212,7 @@ export class EncryptedRoomClient {
             msg.ciphertext,
             this.cryptoKey
           );
-          const sid = msg.uid as SocketId;
+          const sid = msg.uid as CanvasSocketId;
           this.collaborators.set(sid, {
             id: msg.uid,
             socketId: sid,
@@ -226,7 +226,7 @@ export class EncryptedRoomClient {
           if (payload.viewport) {
             this.peerViewports.set(msg.uid, payload.viewport);
           }
-          this.callbacks.onCollaboratorsChange(
+          this.callbacks.onCanvasCollaboratorsChange(
             new Map(this.collaborators),
             new Map(this.peerViewports)
           );
@@ -253,10 +253,10 @@ export class EncryptedRoomClient {
 
   private async decryptAndDeliverFiles(packets: EncryptedFilePacket[]): Promise<void> {
     if (!this.cryptoKey) return;
-    const decrypted: BinaryFileData[] = [];
+    const decrypted: CanvasBinaryFileData[] = [];
     for (const pkt of packets) {
       try {
-        const fileData = await decryptPayload<BinaryFileData>(
+        const fileData = await decryptPayload<CanvasBinaryFileData>(
           pkt.iv,
           pkt.ciphertext,
           this.cryptoKey
@@ -274,10 +274,10 @@ export class EncryptedRoomClient {
 
   private async decryptAndDeliverElements(packets: EncryptedElementPacket[]): Promise<void> {
     if (!this.cryptoKey) return;
-    const decrypted: ExcalidrawElement[] = [];
+    const decrypted: CanvasElement[] = [];
     for (const pkt of packets) {
       try {
-        const el = await decryptPayload<ExcalidrawElement>(pkt.iv, pkt.ciphertext, this.cryptoKey);
+        const el = await decryptPayload<CanvasElement>(pkt.iv, pkt.ciphertext, this.cryptoKey);
         this.sentVersions.set(el.id, {
           version: el.version,
           versionNonce: el.versionNonce,
@@ -293,8 +293,8 @@ export class EncryptedRoomClient {
   }
 
   async broadcastFiles(
-    files: BinaryFiles,
-    elements?: readonly ExcalidrawElement[]
+    files: CanvasBinaryFiles,
+    elements?: readonly CanvasElement[]
   ): Promise<void> {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.cryptoKey) return;
     const referencedIds = elements ? collectReferencedFileIds(elements) : null;
@@ -318,10 +318,10 @@ export class EncryptedRoomClient {
     );
   }
 
-  async broadcastElements(elements: readonly ExcalidrawElement[]): Promise<void> {
+  async broadcastElements(elements: readonly CanvasElement[]): Promise<void> {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.cryptoKey) return;
 
-    const changed: ExcalidrawElement[] = [];
+    const changed: CanvasElement[] = [];
     for (const el of elements) {
       const prev = this.sentVersions.get(el.id);
       if (

@@ -14,7 +14,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
+const FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || FALLBACK_GEMINI_MODEL;
 
 // Load Firebase projectId (verifyIdToken requires no IAM role)
 let firebaseProjectId = "";
@@ -45,6 +46,75 @@ function getGeminiClient(): GoogleGenAI {
     apiKey,
     httpOptions: { headers: { "User-Agent": "aistudio-build" } },
   });
+}
+
+function getUpstreamErrorStatus(err: unknown): number {
+  if (typeof err === "object" && err !== null) {
+    const e = err as { status?: number; statusCode?: number };
+    if (typeof e.status === "number") return e.status;
+    if (typeof e.statusCode === "number") return e.statusCode;
+  }
+  return 500;
+}
+
+async function runGeminiJsonInteraction(params: {
+  ai: GoogleGenAI;
+  input: Parameters<GoogleGenAI["interactions"]["create"]>[0]["input"];
+  systemInstruction: string;
+  schema: Record<string, unknown>;
+  timeoutMs?: number;
+}): Promise<string> {
+  const models =
+    GEMINI_MODEL === FALLBACK_GEMINI_MODEL
+      ? [FALLBACK_GEMINI_MODEL]
+      : [GEMINI_MODEL, FALLBACK_GEMINI_MODEL];
+
+  let lastErr: unknown;
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    const controller = new AbortController();
+    const timeoutMs = params.timeoutMs ?? 55_000;
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const abortPromise = new Promise<never>((_, reject) => {
+        controller.signal.addEventListener(
+          "abort",
+          () => reject(new Error(`Gemini request timed out after ${Math.round(timeoutMs / 1000)}s.`)),
+          { once: true }
+        );
+      });
+
+      const needsLowThinking = model.startsWith("gemini-4-");
+      const interaction = await Promise.race([
+        params.ai.interactions.create({
+          model,
+          input: params.input,
+          system_instruction: params.systemInstruction,
+          ...(needsLowThinking ? { generation_config: { thinking_level: "low" } } : {}),
+          store: false,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: params.schema,
+          },
+        }),
+        abortPromise,
+      ]);
+
+      return interaction.output_text?.trim() || "{}";
+    } catch (err) {
+      lastErr = err;
+      const status = getUpstreamErrorStatus(err);
+      const isTransientOrQuota = status === 429 || status === 503 || status === 500;
+      if (i < models.length - 1 && isTransientOrQuota) {
+        continue;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr;
 }
 
 // Per-user hourly rate limiter (in-memory sliding window)
@@ -187,6 +257,10 @@ function broadcastToRoom(room: RoomState, senderConnectionId: string, payload: u
 
 async function startServer() {
   const app = express();
+  app.use((_req, res, next) => {
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+    next();
+  });
   app.use(express.json({ limit: "6mb" }));
 
   // AI Route 1: Text-to-Diagram with validation & automatic error-guided retries
@@ -236,65 +310,40 @@ async function startServer() {
               ? `Original request: ${prompt.trim()}\n\nPrevious Mermaid failed validation with error: ${lastError}\nPrevious Mermaid:\n${candidateMermaid}\n\nFix the syntax error and return valid Mermaid JSON.`
               : `Create a clean Mermaid diagram for: ${prompt.trim()}`;
 
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 55_000);
-
-          try {
-            const abortPromise = new Promise<never>((_, reject) => {
-              controller.signal.addEventListener(
-                "abort",
-                () => reject(new Error("Gemini diagram generation timed out after 55s.")),
-                { once: true }
-              );
-            });
-
-            const interaction = await Promise.race([
-              ai.interactions.create({
-                model: GEMINI_MODEL,
-                input: userPrompt,
-                system_instruction: systemInstruction,
-                store: false,
-                response_format: {
-                  type: "text",
-                  mime_type: "application/json",
-                  schema: {
-                    type: "object",
-                    properties: {
-                      mermaid: {
-                        type: "string",
-                        description: "Raw Mermaid diagram syntax without markdown fences.",
-                      },
-                      diagramType: {
-                        type: "string",
-                        description: "Mermaid diagram family, e.g. flowchart, sequence, er, class, state.",
-                      },
-                    },
-                    required: ["mermaid", "diagramType"],
-                  },
+          const rawText = await runGeminiJsonInteraction({
+            ai,
+            input: userPrompt,
+            systemInstruction,
+            schema: {
+              type: "object",
+              properties: {
+                mermaid: {
+                  type: "string",
+                  description: "Raw Mermaid diagram syntax without markdown fences.",
                 },
-              }),
-              abortPromise,
-            ]);
+                diagramType: {
+                  type: "string",
+                  description: "Mermaid diagram family, e.g. flowchart, sequence, er, class, state.",
+                },
+              },
+              required: ["mermaid", "diagramType"],
+            },
+          });
 
-            clearTimeout(timer);
-            const rawText = interaction.output_text?.trim() || "{}";
-            const parsed = JSON.parse(rawText) as { mermaid?: string; diagramType?: string };
-            candidateMermaid = (parsed.mermaid || "")
-              .replace(/^```mermaid\s*/i, "")
-              .replace(/^```\s*/i, "")
-              .replace(/```$/i, "")
-              .trim();
-            diagramType = parsed.diagramType || "flowchart";
+          const parsed = JSON.parse(rawText) as { mermaid?: string; diagramType?: string };
+          candidateMermaid = (parsed.mermaid || "")
+            .replace(/^```mermaid\s*/i, "")
+            .replace(/^```\s*/i, "")
+            .replace(/```$/i, "")
+            .trim();
+          diagramType = parsed.diagramType || "flowchart";
 
-            const structuralErr = validateMermaidStructure(candidateMermaid);
-            if (!structuralErr) {
-              res.json({ mermaid: candidateMermaid, diagramType, attempts: attempt });
-              return;
-            }
-            lastError = structuralErr;
-          } finally {
-            clearTimeout(timer);
+          const structuralErr = validateMermaidStructure(candidateMermaid);
+          if (!structuralErr) {
+            res.json({ mermaid: candidateMermaid, diagramType, attempts: attempt });
+            return;
           }
+          lastError = structuralErr;
         }
 
         res.status(422).json({
@@ -302,9 +351,16 @@ async function startServer() {
           mermaid: candidateMermaid,
         });
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "AI diagram generation failed.";
+        const status = getUpstreamErrorStatus(err);
+        const httpStatus = status === 429 || status === 503 || status === 403 || status === 400 ? status : 500;
+        const message =
+          status === 429 || status === 503
+            ? "AI service is busy right now. Please try again in a few seconds."
+            : err instanceof Error
+              ? err.message
+              : "AI diagram generation failed.";
         console.error("text-to-diagram error:", message);
-        res.status(500).json({ error: message });
+        res.status(httpStatus).json({ error: message });
       }
     }
   );
@@ -349,65 +405,50 @@ async function startServer() {
           "Keep exact layout hierarchy, buttons, inputs, cards, and labels visible in the sketch. " +
           (instruction ? `Additional user guidance: ${instruction.trim()}` : "");
 
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 55_000);
-        try {
-          const abortPromise = new Promise<never>((_, reject) => {
-            controller.signal.addEventListener(
-              "abort",
-              () => reject(new Error("Wireframe-to-Code timed out after 55s.")),
-              { once: true }
-            );
-          });
+        const rawText = await runGeminiJsonInteraction({
+          ai,
+          input: [
+            { type: "image", mime_type: "image/png", data: cleanBase64 },
+            { type: "text", text: promptText },
+          ],
+          systemInstruction:
+            "You are a senior UI engineer. Return JSON with: `title` (short screen name), `reactCode` (a complete React + Tailwind functional component `export default function GeneratedScreen()`), `previewHtml` (self-contained HTML body fragment using Tailwind utility classes only, zero `<script>` tags and zero external network calls), and `summary` (1 sentence).",
+          schema: {
+            type: "object",
+            properties: {
+              title: { type: "string" },
+              reactCode: { type: "string" },
+              previewHtml: { type: "string" },
+              summary: { type: "string" },
+            },
+            required: ["title", "reactCode", "previewHtml", "summary"],
+          },
+        });
 
-          const interaction = await Promise.race([
-            ai.interactions.create({
-              model: GEMINI_MODEL,
-              input: [
-                { type: "image", mime_type: "image/png", data: cleanBase64 },
-                { type: "text", text: promptText },
-              ],
-              system_instruction:
-                "You are a senior UI engineer. Return JSON with: `title` (short screen name), `reactCode` (a complete React + Tailwind functional component `export default function GeneratedScreen()`), `previewHtml` (self-contained HTML body fragment using Tailwind utility classes only, zero `<script>` tags and zero external network calls), and `summary` (1 sentence).",
-              store: false,
-              response_format: {
-                type: "text",
-                mime_type: "application/json",
-                schema: {
-                  type: "object",
-                  properties: {
-                    title: { type: "string" },
-                    reactCode: { type: "string" },
-                    previewHtml: { type: "string" },
-                    summary: { type: "string" },
-                  },
-                  required: ["title", "reactCode", "previewHtml", "summary"],
-                },
-              },
-            }),
-            abortPromise,
-          ]);
+        const parsed = JSON.parse(rawText) as {
+          title?: string;
+          reactCode?: string;
+          previewHtml?: string;
+          summary?: string;
+        };
 
-          const parsed = JSON.parse(interaction.output_text?.trim() || "{}") as {
-            title?: string;
-            reactCode?: string;
-            previewHtml?: string;
-            summary?: string;
-          };
-
-          res.json({
-            title: parsed.title || "Generated Wireframe UI",
-            reactCode: parsed.reactCode || "",
-            previewHtml: parsed.previewHtml || "",
-            summary: parsed.summary || "",
-          });
-        } finally {
-          clearTimeout(timer);
-        }
+        res.json({
+          title: parsed.title || "Generated Wireframe UI",
+          reactCode: parsed.reactCode || "",
+          previewHtml: parsed.previewHtml || "",
+          summary: parsed.summary || "",
+        });
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Wireframe-to-Code failed.";
+        const status = getUpstreamErrorStatus(err);
+        const httpStatus = status === 429 || status === 503 || status === 403 || status === 400 ? status : 500;
+        const message =
+          status === 429 || status === 503
+            ? "AI service is busy right now. Please try again in a few seconds."
+            : err instanceof Error
+              ? err.message
+              : "Wireframe-to-Code failed.";
         console.error("wireframe-to-code error:", message);
-        res.status(500).json({ error: message });
+        res.status(httpStatus).json({ error: message });
       }
     }
   );

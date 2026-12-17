@@ -1,5 +1,5 @@
 import {
-  Excalidraw,
+  Excalidraw as SketchCanvas,
   MainMenu,
   WelcomeScreen,
   CaptureUpdateAction,
@@ -9,7 +9,7 @@ import {
   reconcileElements,
   getNonDeletedElements,
   getTextFromElements,
-  convertToExcalidrawElements,
+  convertToExcalidrawElements as convertToCanvasElements,
   exportToBlob,
   exportToCanvas,
   exportToSvg,
@@ -29,23 +29,44 @@ import {
 } from "@excalidraw/excalidraw";
 import { filterDeletedOlderThan } from "./chunking";
 import type {
-  ExcalidrawElement,
+  ExcalidrawElement as CanvasElement,
+  ExcalidrawFrameLikeElement as CanvasFrameElement,
 } from "@excalidraw/excalidraw/element/types";
-import type { AppState, BinaryFiles } from "@excalidraw/excalidraw/types";
+import type {
+  AppState as CanvasAppState,
+  BinaryFileData as CanvasBinaryFileData,
+  BinaryFiles as CanvasBinaryFiles,
+  Collaborator as CanvasCollaborator,
+  ExcalidrawImperativeAPI as CanvasImperativeAPI,
+  LibraryItems as CanvasLibraryItems,
+  SocketId as CanvasSocketId,
+} from "@excalidraw/excalidraw/types";
 import type { SlideItem } from "../types/studio";
 
 import { isFrameElement, orderSlides } from "./slides";
 
-export async function parseMermaidToExcalidraw(
+export type {
+  CanvasElement,
+  CanvasFrameElement,
+  CanvasAppState,
+  CanvasBinaryFileData,
+  CanvasBinaryFiles,
+  CanvasCollaborator,
+  CanvasImperativeAPI,
+  CanvasLibraryItems,
+  CanvasSocketId,
+};
+
+export async function parseMermaidToCanvas(
   definition: string,
   config?: { themeVariables?: Record<string, string> }
 ) {
-  const { parseMermaidToExcalidraw: parse } = await import("@excalidraw/mermaid-to-excalidraw");
-  return parse(definition, config);
+  const { parseMermaidToExcalidraw } = await import("@excalidraw/mermaid-to-excalidraw");
+  return parseMermaidToExcalidraw(definition, config);
 }
 
 export {
-  Excalidraw,
+  SketchCanvas,
   MainMenu,
   WelcomeScreen,
   CaptureUpdateAction,
@@ -55,7 +76,7 @@ export {
   reconcileElements,
   getNonDeletedElements,
   getTextFromElements,
-  convertToExcalidrawElements,
+  convertToCanvasElements,
   exportToBlob,
   exportToCanvas,
   exportToSvg,
@@ -77,26 +98,25 @@ export {
 };
 
 /**
- * Matches Excalidraw's upstream getSyncableElements:
- * excludes invisibly small elements and soft-deleted tombstones older than 24 hours.
+ * Excludes invisibly small elements and soft-deleted tombstones older than 24 hours.
  */
 export function getSyncableElements(
-  elements: readonly ExcalidrawElement[]
-): ExcalidrawElement[] {
+  elements: readonly CanvasElement[]
+): CanvasElement[] {
   const withoutOldDeleted = filterDeletedOlderThan(elements);
   return withoutOldDeleted.filter((el) => el.isDeleted || !isInvisiblySmallElement(el));
 }
 
-export function extractSearchText(elements: readonly ExcalidrawElement[], title: string): string {
+export function extractSearchText(elements: readonly CanvasElement[], title: string): string {
   const active = getNonDeletedElements(elements);
   const text = getTextFromElements(active);
   return `${title} ${text}`.trim().slice(0, 4000);
 }
 
 export async function generateThumbnailSvg(
-  elements: readonly ExcalidrawElement[],
-  appState: Partial<AppState>,
-  files: BinaryFiles,
+  elements: readonly CanvasElement[],
+  appState: Partial<CanvasAppState>,
+  files: CanvasBinaryFiles,
   isDark: boolean
 ): Promise<string> {
   const active = getNonDeletedElements(elements);
@@ -129,9 +149,9 @@ export async function generateThumbnailSvg(
 
 export async function exportSlidesToPdf(
   slides: SlideItem[],
-  elements: readonly ExcalidrawElement[],
-  appState: Partial<AppState>,
-  files: BinaryFiles,
+  elements: readonly CanvasElement[],
+  appState: Partial<CanvasAppState>,
+  files: CanvasBinaryFiles,
   deckTitle: string,
   isDark: boolean
 ): Promise<void> {

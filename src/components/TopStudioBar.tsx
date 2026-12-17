@@ -88,7 +88,7 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
   return (
     <header className="h-12 w-full shrink-0 flex items-center justify-between gap-4 px-3 border-b border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] select-none z-30">
       {/* Left zone: Sidebar toggle + Brand + Breadcrumb & Editable Title */}
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-2 min-w-0 flex-1">
         <button
           type="button"
           onClick={onToggleSidebar}
@@ -121,20 +121,20 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
               strokeLinecap="round"
             />
           </svg>
-          <span className="text-sm font-semibold tracking-tight whitespace-nowrap shrink-0 hidden sm:inline">
+          <span className="text-sm font-semibold tracking-tight whitespace-nowrap shrink-0 hidden lg:inline">
             DiaDraw Studio
           </span>
         </div>
 
-        <span className="text-[#9ca3af] hidden md:inline" aria-hidden="true">
+        <span className="text-[#9ca3af] hidden xl:inline shrink-0" aria-hidden="true">
           /
         </span>
 
-        <span className="text-xs text-[#6b7280] dark:text-[#9ca3af] truncate max-w-[130px] hidden md:inline">
+        <span className="text-xs text-[#6b7280] dark:text-[#9ca3af] truncate max-w-[140px] hidden xl:inline shrink-0">
           {teamName}
         </span>
 
-        <span className="text-[#9ca3af] hidden md:inline" aria-hidden="true">
+        <span className="text-[#9ca3af] hidden lg:inline shrink-0" aria-hidden="true">
           /
         </span>
 
@@ -154,20 +154,20 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
             autoFocus
             maxLength={140}
             aria-label="Scene title"
-            className="h-7 px-2 text-sm font-medium rounded-md border border-[#6965db] bg-white dark:bg-[#121212] text-[#1b1b1f] dark:text-[#f3f4f6] outline-none min-w-[140px] max-w-[240px]"
+            className="h-7 px-2 text-sm font-medium rounded-md border border-[#6965db] bg-white dark:bg-[#121212] text-[#1b1b1f] dark:text-[#f3f4f6] outline-none min-w-[120px] max-w-[240px] flex-1"
           />
         ) : (
           <button
             type="button"
             onClick={() => canEdit && setEditingTitle(true)}
-            title={canEdit ? "Click to rename scene" : sceneTitle}
-            className="h-7 px-2 rounded-md text-sm font-medium truncate max-w-[180px] sm:max-w-[240px] hover:bg-white dark:hover:bg-[#232329] transition-colors text-left"
+            title={canEdit ? `${sceneTitle} — click to rename` : sceneTitle}
+            className="h-7 px-2 rounded-md text-sm font-medium truncate min-w-[96px] max-w-[240px] hover:bg-white dark:hover:bg-[#232329] transition-colors text-left"
           >
             {sceneTitle}
           </button>
         )}
 
-        <span className="text-xs text-[#6b7280] dark:text-[#9ca3af] whitespace-nowrap shrink-0 hidden lg:inline">
+        <span className="text-xs text-[#6b7280] dark:text-[#9ca3af] whitespace-nowrap shrink-0 hidden 2xl:inline">
           · {saveLabel}
         </span>
 
@@ -180,7 +180,7 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
       </div>
 
       {/* Right zone: Single-line tool & studio actions */}
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-1 shrink-0">
         <button
           type="button"
           onClick={() => onTogglePanel(activePanel === "ai" ? "none" : "ai")}
@@ -198,7 +198,7 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
           type="button"
           onClick={() => onTogglePanel(activePanel === "libraries" ? "none" : "libraries")}
           aria-label="Shape Libraries"
-          className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db] ${
+          className={`h-8 px-2 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db] ${
             activePanel === "libraries"
               ? "bg-[#6965db] text-white border-[#6965db]"
               : "bg-white dark:bg-[#232329] border-[#e5e7eb] dark:border-[#2e2e36] hover:border-[#6965db]"
@@ -212,7 +212,7 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
           type="button"
           onClick={() => onTogglePanel(activePanel === "slides" ? "none" : "slides")}
           aria-label="Slides Panel"
-          className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db] ${
+          className={`h-8 px-2 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db] ${
             activePanel === "slides"
               ? "bg-[#6965db] text-white border-[#6965db]"
               : "bg-white dark:bg-[#232329] border-[#e5e7eb] dark:border-[#2e2e36] hover:border-[#6965db]"
@@ -229,7 +229,7 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
           type="button"
           onClick={() => onTogglePanel(activePanel === "history" ? "none" : "history")}
           aria-label="Version History"
-          className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db] ${
+          className={`h-8 px-2 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db] ${
             activePanel === "history"
               ? "bg-[#6965db] text-white border-[#6965db]"
               : "bg-white dark:bg-[#232329] border-[#e5e7eb] dark:border-[#2e2e36] hover:border-[#6965db]"
@@ -243,7 +243,7 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
           type="button"
           onClick={() => onTogglePanel(activePanel === "comments" ? "none" : "comments")}
           aria-label="Canvas Comments"
-          className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db] ${
+          className={`h-8 px-2 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db] ${
             activePanel === "comments"
               ? "bg-[#6965db] text-white border-[#6965db]"
               : "bg-white dark:bg-[#232329] border-[#e5e7eb] dark:border-[#2e2e36] hover:border-[#6965db]"
@@ -259,7 +259,7 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
           type="button"
           onClick={() => onTogglePanel(activePanel === "export" ? "none" : "export")}
           aria-label="Export Scene"
-          className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db] ${
+          className={`h-8 px-2 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db] ${
             activePanel === "export"
               ? "bg-[#6965db] text-white border-[#6965db]"
               : "bg-white dark:bg-[#232329] border-[#e5e7eb] dark:border-[#2e2e36] hover:border-[#6965db]"
@@ -273,7 +273,7 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
           type="button"
           onClick={onStartPresentation}
           aria-label="Present Slides"
-          className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#232329] hover:border-[#6965db] transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db]"
+          className="h-8 px-2 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#232329] hover:border-[#6965db] transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db]"
         >
           <Play className="w-3.5 h-3.5" />
           <span className="hidden md:inline">Present</span>
@@ -282,7 +282,7 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
         <button
           type="button"
           onClick={() => onTogglePanel(activePanel === "share" ? "none" : "share")}
-          className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 bg-[#6965db] hover:bg-[#5b57d1] text-white transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db]"
+          className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 bg-[#6965db] hover:bg-[#5b57d1] text-white transition-colors focus-visible:outline-2 focus-visible:outline-[#6965db]"
         >
           <Share2 className="w-3.5 h-3.5" />
           <span>Share</span>

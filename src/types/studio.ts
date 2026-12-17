@@ -1,5 +1,9 @@
-import type { ExcalidrawElement, ExcalidrawFrameLikeElement } from "@excalidraw/excalidraw/element/types";
-import type { AppState, BinaryFiles } from "@excalidraw/excalidraw/types";
+import type {
+  CanvasAppState,
+  CanvasBinaryFiles,
+  CanvasElement,
+  CanvasFrameElement,
+} from "../lib/canvasAdapter";
 
 export type TeamRole = "owner" | "editor" | "viewer";
 
@@ -69,9 +73,9 @@ export interface SceneMeta {
 }
 
 export interface ScenePayload {
-  elements: readonly ExcalidrawElement[];
-  appState: Partial<AppState>;
-  files: BinaryFiles;
+  elements: readonly CanvasElement[];
+  appState: Partial<CanvasAppState>;
+  files: CanvasBinaryFiles;
   slideOrder: string[];
   hiddenSlideIds: string[];
 }
@@ -140,9 +144,9 @@ export interface LocalSceneRecord {
   teamId?: string;
   folderId?: string | null;
   chunkCount?: number;
-  elements: readonly ExcalidrawElement[];
-  appState: Partial<AppState>;
-  files: BinaryFiles;
+  elements: readonly CanvasElement[];
+  appState: Partial<CanvasAppState>;
+  files: CanvasBinaryFiles;
   slideOrder: string[];
   hiddenSlideIds: string[];
   updatedAt: number;
@@ -151,7 +155,7 @@ export interface LocalSceneRecord {
 }
 
 export interface SlideItem {
-  frame: ExcalidrawFrameLikeElement;
+  frame: CanvasFrameElement;
   title: string;
   hidden: boolean;
   index: number;

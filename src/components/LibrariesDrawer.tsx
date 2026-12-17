@@ -1,15 +1,14 @@
 import React, { useState } from "react";
 import type { User } from "firebase/auth";
 import { X, Shapes, Plus, Upload, Cloud, Check } from "lucide-react";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { BUILT_IN_SHAPE_KITS } from "../data/builtInLibraries";
-import { loadLibraryFromBlob } from "../lib/excalidrawAdapter";
+import { type CanvasImperativeAPI, loadLibraryFromBlob } from "../lib/canvasAdapter";
 import type { TeamLibrary } from "../types/studio";
 
 interface LibrariesDrawerProps {
   open: boolean;
   onClose: () => void;
-  api: ExcalidrawImperativeAPI | null;
+  api: CanvasImperativeAPI | null;
   user: User | null;
   activeTeamId: string | null;
   canEdit: boolean;
@@ -62,7 +61,7 @@ export const LibrariesDrawer: React.FC<LibrariesDrawerProps> = ({
       });
       setStatusMsg(`Imported ${items.length} library items.`);
     } catch {
-      setStatusMsg("Invalid .excalidrawlib file.");
+      setStatusMsg("Invalid .diadrawlib file.");
     }
   };
 
@@ -75,7 +74,7 @@ export const LibrariesDrawer: React.FC<LibrariesDrawerProps> = ({
         merge: true,
         openLibraryMenu: true,
       });
-      setStatusMsg(`Loaded "${lib.name}" into Excalidraw Library.`);
+      setStatusMsg(`Loaded "${lib.name}" into Shape Library.`);
     } catch {
       setStatusMsg("Failed to parse team library.");
     }
@@ -176,15 +175,15 @@ export const LibrariesDrawer: React.FC<LibrariesDrawerProps> = ({
           ))}
         </div>
 
-        {/* .excalidrawlib Import */}
+        {/* .diadrawlib Import */}
         <div className="pt-3 border-t border-[#e5e7eb] dark:border-[#2e2e36] space-y-2">
-          <div className="text-xs font-semibold">Import .excalidrawlib</div>
+          <div className="text-xs font-semibold">Import .diadrawlib</div>
           <label className="w-full h-9 inline-flex items-center justify-center gap-2 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#232329] hover:border-[#6965db] text-xs font-medium cursor-pointer transition-colors">
             <Upload className="w-3.5 h-3.5" />
             Load Library File
             <input
               type="file"
-              accept=".excalidrawlib,.json"
+              accept=".diadrawlib,.json"
               onChange={handleImportLibFile}
               className="hidden"
             />

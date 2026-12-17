@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { X, Download, FileImage, FileCode2, FileJson, Presentation, Upload } from "lucide-react";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import {
+  type CanvasImperativeAPI,
   exportSlidesToPdf,
   exportToBlob,
   exportToSvg,
@@ -9,12 +9,12 @@ import {
   loadFromBlob,
   orderSlides,
   serializeAsJSON,
-} from "../lib/excalidrawAdapter";
+} from "../lib/canvasAdapter";
 
 interface ExportModalProps {
   open: boolean;
   onClose: () => void;
-  api: ExcalidrawImperativeAPI | null;
+  api: CanvasImperativeAPI | null;
   sceneTitle: string;
   slideOrder: string[];
   hiddenSlideIds: string[];
@@ -112,7 +112,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       api.getFiles(),
       "local"
     );
-    triggerDownload(new Blob([json], { type: "application/json" }), `${safeSlug}.excalidraw`);
+    triggerDownload(new Blob([json], { type: "application/json" }), `${safeSlug}.diadraw`);
   };
 
   const handleExportPdf = async () => {
@@ -147,7 +147,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       onImportScene(data.elements, data.appState, data.files);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid .excalidraw file.");
+      setError(err instanceof Error ? err.message : "Invalid .diadraw file.");
     }
   };
 
@@ -163,7 +163,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           <div>
             <h2 className="text-base font-semibold">Export & File Actions</h2>
             <p className="text-xs text-[#6b7280] dark:text-[#9ca3af] mt-0.5">
-              High-resolution raster, vector SVG, PDF slide deck, and .excalidraw JSON
+              High-resolution raster, vector SVG, PDF slide deck, and .diadraw JSON
             </p>
           </div>
           <button
@@ -267,7 +267,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             >
               <FileJson className="w-5 h-5 text-[#6965db] shrink-0" />
               <div>
-                <div className="text-sm font-semibold">.excalidraw</div>
+                <div className="text-sm font-semibold">.diadraw</div>
                 <div className="text-xs text-[#6b7280] dark:text-[#9ca3af]">Portable JSON backup</div>
               </div>
             </button>
@@ -291,14 +291,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           {/* Open Local File */}
           <div className="pt-2 border-t border-[#e5e7eb] dark:border-[#2e2e36] flex items-center justify-between">
             <span className="text-xs text-[#6b7280] dark:text-[#9ca3af]">
-              Import an existing .excalidraw or embedded PNG/SVG file
+              Import an existing .diadraw or embedded PNG/SVG file
             </span>
             <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] hover:border-[#6965db] text-xs font-medium cursor-pointer transition-colors">
               <Upload className="w-3.5 h-3.5" />
               Open File
               <input
                 type="file"
-                accept=".excalidraw,.json,.png,.svg"
+                accept=".diadraw,.json,.png,.svg"
                 onChange={handleLoadFile}
                 className="hidden"
               />

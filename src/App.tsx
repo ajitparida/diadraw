@@ -1,13 +1,5 @@
 import React, { Suspense, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type {
-  AppState,
-  BinaryFiles,
-  ExcalidrawImperativeAPI,
-  LibraryItems,
-  SocketId,
-} from "@excalidraw/excalidraw/types";
 import { auth } from "./lib/firebase";
 import {
   acceptTeamInvite,
@@ -43,8 +35,14 @@ import {
 } from "./lib/cloudWorkspace";
 import {
   CaptureUpdateAction,
-  Excalidraw,
+  type CanvasAppState,
+  type CanvasBinaryFiles,
+  type CanvasElement,
+  type CanvasImperativeAPI,
+  type CanvasLibraryItems,
+  type CanvasSocketId,
   MainMenu,
+  SketchCanvas,
   WelcomeScreen,
   THEME,
   UserIdleState,
@@ -58,7 +56,7 @@ import {
   reconcileElements,
   restoreElements,
   restoreLibraryItems,
-} from "./lib/excalidrawAdapter";
+} from "./lib/canvasAdapter";
 import {
   GUEST_SCRATCHPAD_ID,
   getLocalScene,
@@ -102,7 +100,7 @@ const AboutModal = React.lazy(() =>
   import("./components/AboutModal").then((m) => ({ default: m.AboutModal }))
 );
 
-const EXCALIDRAW_UI_OPTIONS: React.ComponentProps<typeof Excalidraw>["UIOptions"] = {
+const CANVAS_UI_OPTIONS: React.ComponentProps<typeof SketchCanvas>["UIOptions"] = {
   canvasActions: {
     toggleTheme: null,
     loadScene: false,
@@ -111,7 +109,7 @@ const EXCALIDRAW_UI_OPTIONS: React.ComponentProps<typeof Excalidraw>["UIOptions"
   },
 };
 
-function getFrameSignature(elements: readonly ExcalidrawElement[]): string {
+function getFrameSignature(elements: readonly CanvasElement[]): string {
   return elements
     .filter((el) => !el.isDeleted && (el.type === "frame" || el.type === "magicframe"))
     .map((el) => `${el.id}:${"name" in el && typeof el.name === "string" ? el.name : ""}`)
@@ -122,7 +120,7 @@ function buildCloudDigest(
   title: string,
   slideOrder: string[],
   hiddenSlideIds: string[],
-  elements: readonly ExcalidrawElement[],
+  elements: readonly CanvasElement[],
   viewBackgroundColor?: string,
   gridModeEnabled?: boolean
 ): string {
@@ -167,11 +165,11 @@ const StudioCanvasChildren = React.memo<StudioCanvasChildrenProps>(
 StudioCanvasChildren.displayName = "StudioCanvasChildren";
 
 export default function App() {
-  const [excalidrawAPI, setExcalidrawAPI] = useState<ExcalidrawImperativeAPI | null>(null);
-  const excalidrawAPIRef = useRef<ExcalidrawImperativeAPI | null>(null);
-  const handleExcalidrawAPI = useCallback((api: ExcalidrawImperativeAPI) => {
-    excalidrawAPIRef.current = api;
-    setExcalidrawAPI((prev) => (prev === api ? prev : api));
+  const [canvasAPI, setCanvasAPI] = useState<CanvasImperativeAPI | null>(null);
+  const canvasAPIRef = useRef<CanvasImperativeAPI | null>(null);
+  const handleCanvasAPI = useCallback((api: CanvasImperativeAPI) => {
+    canvasAPIRef.current = api;
+    setCanvasAPI((prev) => (prev === api ? prev : api));
   }, []);
 
   // Theme state
@@ -210,7 +208,7 @@ export default function App() {
   // UI panels & overlays
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activePanel, setActivePanel] = useState<ActivePanel>("none");
-  const [elementsSnapshot, setElementsSnapshot] = useState<readonly ExcalidrawElement[]>([]);
+  const [elementsSnapshot, setElementsSnapshot] = useState<readonly CanvasElement[]>([]);
   const [versions, setVersions] = useState<SceneVersion[]>([]);
   const [comments, setComments] = useState<CanvasComment[]>([]);
   const [selectedCommentId, setSelectedCommentId] = useState<string | null>(null);
@@ -281,7 +279,7 @@ export default function App() {
   // Compute dark mode from preference + OS
   const isDark = themePref === "dark" || (themePref === "system" && systemDark);
 
-  // Mutable state refs for stable Excalidraw event handlers
+  // Mutable state refs for stable canvas event handlers
   const saveStatusRef = useRef(saveStatus);
   saveStatusRef.current = saveStatus;
   const readOnlyModeRef = useRef(readOnlyMode);
@@ -448,15 +446,15 @@ export default function App() {
     return unsub;
   }, [refreshTeamData, showToast]);
 
-  // Helper to apply scene elements into Excalidraw without triggering echo saves
+  // Helper to apply scene elements into the canvas without triggering echo saves
   const loadIntoCanvas = useCallback(
     (
-      elements: readonly ExcalidrawElement[],
-      files: BinaryFiles,
+      elements: readonly CanvasElement[],
+      files: CanvasBinaryFiles,
       resetHistory = true,
       appStateExtras?: { viewBackgroundColor?: string; gridModeEnabled?: boolean }
     ) => {
-      const api = excalidrawAPIRef.current || excalidrawAPI;
+      const api = canvasAPIRef.current || canvasAPI;
       if (!api) return;
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
@@ -499,13 +497,13 @@ export default function App() {
         isRemoteUpdateRef.current = false;
       }, 40);
     },
-    [excalidrawAPI]
+    [canvasAPI]
   );
 
   // Join an encrypted live room
   const connectToLiveRoom = useCallback(
     async (roomId: string, keyString: string, broadcastInitialOnOpen = false) => {
-      const api = excalidrawAPIRef.current || excalidrawAPI;
+      const api = canvasAPIRef.current || canvasAPI;
       if (!api) return;
       if (roomClientRef.current) {
         roomClientRef.current.disconnect();
@@ -518,7 +516,7 @@ export default function App() {
 
       const client = new EncryptedRoomClient(roomId, keyString, peerUid, peerName, peerColor, {
         onRemoteElements: (remoteEls) => {
-          const activeApi = excalidrawAPIRef.current;
+          const activeApi = canvasAPIRef.current;
           if (!activeApi) return;
           isRemoteUpdateRef.current = true;
           const localEls = activeApi.getSceneElementsIncludingDeleted();
@@ -541,10 +539,10 @@ export default function App() {
           }, 30);
         },
         onRemoteFiles: (remoteFiles) => {
-          excalidrawAPIRef.current?.addFiles(remoteFiles);
+          canvasAPIRef.current?.addFiles(remoteFiles);
         },
-        onCollaboratorsChange: (collaborators, peerViewports) => {
-          const activeApi = excalidrawAPIRef.current;
+        onCanvasCollaboratorsChange: (collaborators, peerViewports) => {
+          const activeApi = canvasAPIRef.current;
           if (!activeApi) return;
           activeApi.updateScene({
             collaborators,
@@ -558,12 +556,12 @@ export default function App() {
                 appState: {
                   scrollX: vp.scrollX,
                   scrollY: vp.scrollY,
-                  zoom: { value: vp.zoom as AppState["zoom"]["value"] },
+                  zoom: { value: vp.zoom as CanvasAppState["zoom"]["value"] },
                 },
                 captureUpdate: CaptureUpdateAction.NEVER,
               });
             } else {
-              const target = collaborators.get(followUid as SocketId);
+              const target = collaborators.get(followUid as CanvasSocketId);
               if (target?.pointer) {
                 const appState = activeApi.getAppState();
                 activeApi.updateScene({
@@ -585,7 +583,7 @@ export default function App() {
           setRoomLink(null);
           setRoomPeers([]);
           setFollowingPeerUid(null);
-          excalidrawAPIRef.current?.updateScene({
+          canvasAPIRef.current?.updateScene({
             collaborators: new Map(),
             captureUpdate: CaptureUpdateAction.NEVER,
           });
@@ -611,21 +609,21 @@ export default function App() {
         })
       );
     },
-    [excalidrawAPI, showToast]
+    [canvasAPI, showToast]
   );
 
   // Initial load from URL (?share=..., ?room=..., #addLibrary=...) or IndexedDB scratchpad (runs once when API mounts)
   useEffect(() => {
-    if (!excalidrawAPI || didInitialLoadRef.current) return;
+    if (!canvasAPI || didInitialLoadRef.current) return;
     didInitialLoadRef.current = true;
     let cancelled = false;
 
     const init = async () => {
-      // Restore saved personal Excalidraw shape libraries from IndexedDB
+      // Restore saved personal shape libraries from IndexedDB
       try {
-        const savedLib = await getSavedPersonalLibrary<LibraryItems[number]>();
+        const savedLib = await getSavedPersonalLibrary<CanvasLibraryItems[number]>();
         if (!cancelled && Array.isArray(savedLib) && savedLib.length > 0) {
-          await excalidrawAPI.updateLibrary({
+          await canvasAPI.updateLibrary({
             libraryItems: restoreLibraryItems(savedLib, "published"),
             merge: true,
           });
@@ -648,7 +646,7 @@ export default function App() {
             const blob = await resp.blob();
             const items = await loadLibraryFromBlob(blob);
             if (!cancelled && items.length > 0) {
-              await excalidrawAPI.updateLibrary({
+              await canvasAPI.updateLibrary({
                 libraryItems: items,
                 merge: true,
                 openLibraryMenu: true,
@@ -683,7 +681,7 @@ export default function App() {
           setSceneTitle(shared.title);
           setSaveStatusSafe("readonly");
           loadIntoCanvas(shared.elements, shared.files, true);
-          excalidrawAPI.scrollToContent(shared.elements, { fitToViewport: true });
+          canvasAPI.scrollToContent(shared.elements, { fitToViewport: true });
           return;
         } catch (err) {
           showToast(err instanceof Error ? err.message : "Could not decrypt share link.");
@@ -717,7 +715,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [excalidrawAPI, loadIntoCanvas, connectToLiveRoom, setSaveStatusSafe, showToast]);
+  }, [canvasAPI, loadIntoCanvas, connectToLiveRoom, setSaveStatusSafe, showToast]);
 
   // Collaborator UserIdleState (ACTIVE / IDLE / AWAY) tracking when in a live room
   useEffect(() => {
@@ -850,9 +848,9 @@ export default function App() {
   // Persist to IndexedDB + debounced Firestore save (stable callback via refs)
   const schedulePersist = useCallback(
     (
-      elements: readonly ExcalidrawElement[],
-      appState: AppState,
-      files: BinaryFiles,
+      elements: readonly CanvasElement[],
+      appState: CanvasAppState,
+      files: CanvasBinaryFiles,
       overrideTitle?: string,
       overrideSlideOrder?: string[],
       overrideHiddenSlides?: string[]
@@ -1028,9 +1026,9 @@ export default function App() {
     [setSaveStatusSafe]
   );
 
-  // Excalidraw change handler (referentially stable; avoids triggering re-renders while sketching)
+  // Canvas change handler (referentially stable; avoids triggering re-renders while sketching)
   const handleCanvasChange = useCallback(
-    (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
+    (elements: readonly CanvasElement[], appState: CanvasAppState, files: CanvasBinaryFiles) => {
       if (isRemoteUpdateRef.current) return;
 
       const frameSig = getFrameSignature(elements);
@@ -1063,8 +1061,8 @@ export default function App() {
     [schedulePersist]
   );
 
-  // Persist Excalidraw personal shape library updates to IndexedDB (debounced, loop-free)
-  const handleLibraryChange = useCallback((libraryItems: LibraryItems) => {
+  // Persist personal shape library updates to IndexedDB (debounced, loop-free)
+  const handleLibraryChange = useCallback((libraryItems: CanvasLibraryItems) => {
     if (librarySaveTimerRef.current) {
       clearTimeout(librarySaveTimerRef.current);
     }
@@ -1074,7 +1072,7 @@ export default function App() {
   }, []);
 
   const handleScrollChange = useCallback(
-    (scrollX: number, scrollY: number, zoom: AppState["zoom"]) => {
+    (scrollX: number, scrollY: number, zoom: CanvasAppState["zoom"]) => {
       if (
         commentsCountRef.current > 0 &&
         isCloudSceneRef.current &&
@@ -1118,9 +1116,9 @@ export default function App() {
         gridModeEnabled: meta.gridModeEnabled,
       });
       const currentEls = getSyncableElements(
-        excalidrawAPI?.getSceneElementsIncludingDeleted() || elements
+        canvasAPI?.getSceneElementsIncludingDeleted() || elements
       );
-      const currentAppState = excalidrawAPI?.getAppState();
+      const currentAppState = canvasAPI?.getAppState();
       lastCloudDigestRef.current = buildCloudDigest(
         meta.title,
         meta.slideOrder,
@@ -1130,7 +1128,7 @@ export default function App() {
         meta.gridModeEnabled ?? currentAppState?.gridModeEnabled
       );
 
-      excalidrawAPI?.scrollToContent(elements, { fitToViewport: true });
+      canvasAPI?.scrollToContent(elements, { fitToViewport: true });
       setSaveStatusSafe(activeTeamRole === "viewer" ? "readonly" : "saved");
 
       const [vers, cmts] = await Promise.all([
@@ -1212,7 +1210,7 @@ export default function App() {
       setVersions([]);
       setComments([]);
       loadIntoCanvas([], {}, true);
-      const currentAppState = excalidrawAPI?.getAppState();
+      const currentAppState = canvasAPI?.getAppState();
       lastCloudDigestRef.current = buildCloudDigest(
         title,
         [],
@@ -1229,13 +1227,13 @@ export default function App() {
 
   // Migrate guest scratchpad to cloud
   const handleMigrateScratchpad = async () => {
-    if (!user || !activeTeamId || !excalidrawAPI) return;
+    if (!user || !activeTeamId || !canvasAPI) return;
     try {
       const scratch = await getLocalScene(GUEST_SCRATCHPAD_ID);
       if (!scratch) return;
       const thumb = await generateThumbnailSvg(
         scratch.elements,
-        excalidrawAPI.getAppState(),
+        canvasAPI.getAppState(),
         scratch.files,
         isDark
       );
@@ -1262,13 +1260,13 @@ export default function App() {
     }
   };
 
-  // Pin comment handler on Excalidraw pointer down (stable callback via refs)
+  // Pin comment handler on canvas pointer down (stable callback via refs)
   const handlePointerDown = useCallback(
     (
-      _activeTool: AppState["activeTool"],
+      _activeTool: CanvasAppState["activeTool"],
       pointerDownState: {
         origin: { x: number; y: number };
-        hit: { element: ExcalidrawElement | null };
+        hit: { element: CanvasElement | null };
       }
     ) => {
       if (!placingPinRef.current || !isCloudSceneRef.current || !userRef.current) return;
@@ -1292,7 +1290,7 @@ export default function App() {
       pointersMap: Map<number, Readonly<{ x: number; y: number }>>;
     }) => {
       if (isRoomActiveRef.current && roomClientRef.current) {
-        const appState = excalidrawAPIRef.current?.getAppState();
+        const appState = canvasAPIRef.current?.getAppState();
         roomClientRef.current.broadcastCursor({
           pointer: payload.pointer,
           button: payload.button,
@@ -1347,12 +1345,12 @@ export default function App() {
   };
 
   const handleToggleLaser = () => {
-    if (!excalidrawAPI) return;
+    if (!canvasAPI) return;
     if (laserActive) {
-      excalidrawAPI.setActiveTool({ type: "hand" });
+      canvasAPI.setActiveTool({ type: "hand" });
       setLaserActive(false);
     } else {
-      excalidrawAPI.setActiveTool({ type: "laser" });
+      canvasAPI.setActiveTool({ type: "laser" });
       setLaserActive(true);
     }
   };
@@ -1373,7 +1371,7 @@ export default function App() {
   const handleExitPresentation = () => {
     setPresenting(false);
     setLaserActive(false);
-    excalidrawAPI?.setActiveTool({ type: "selection" });
+    canvasAPI?.setActiveTool({ type: "selection" });
   };
 
   if (!authReady) {
@@ -1398,11 +1396,11 @@ export default function App() {
           sceneTitle={sceneTitle}
           onRenameScene={(nextTitle) => {
             setSceneTitle(nextTitle);
-            if (excalidrawAPI) {
+            if (canvasAPI) {
               schedulePersist(
-                excalidrawAPI.getSceneElements(),
-                excalidrawAPI.getAppState(),
-                excalidrawAPI.getFiles(),
+                canvasAPI.getSceneElements(),
+                canvasAPI.getAppState(),
+                canvasAPI.getFiles(),
                 nextTitle
               );
             }
@@ -1558,10 +1556,10 @@ export default function App() {
           />
         )}
 
-        {/* Main Excalidraw Canvas Host */}
+        {/* Main Sketch Canvas Host */}
         <main className="flex-1 relative min-w-0 h-full diadraw-canvas-host">
-          <Excalidraw
-            excalidrawAPI={handleExcalidrawAPI}
+          <SketchCanvas
+            excalidrawAPI={handleCanvasAPI}
             theme={isDark ? THEME.DARK : THEME.LIGHT}
             viewModeEnabled={readOnlyMode || (presenting && !laserActive)}
             isCollaborating={isRoomActive}
@@ -1570,14 +1568,14 @@ export default function App() {
             onPointerDown={handlePointerDown}
             onPointerUpdate={handlePointerUpdate}
             onLibraryChange={handleLibraryChange}
-            UIOptions={EXCALIDRAW_UI_OPTIONS}
+            UIOptions={CANVAS_UI_OPTIONS}
           >
             {studioCanvasChildren}
-          </Excalidraw>
+          </SketchCanvas>
 
           {/* Element-Anchored Comment Pins */}
           <CommentsOverlay
-            api={excalidrawAPI}
+            api={canvasAPI}
             comments={comments}
             visible={isCloudScene && !presenting}
             selectedCommentId={selectedCommentId}
@@ -1632,7 +1630,7 @@ export default function App() {
         <LibrariesDrawer
           open={activePanel === "libraries" && !presenting}
           onClose={() => setActivePanel("none")}
-          api={excalidrawAPI}
+          api={canvasAPI}
           user={user}
           activeTeamId={activeTeamId}
           canEdit={canEdit}
@@ -1652,15 +1650,15 @@ export default function App() {
         <SlidesDrawer
           open={activePanel === "slides" && !presenting}
           onClose={() => setActivePanel("none")}
-          api={excalidrawAPI}
+          api={canvasAPI}
           slides={slides}
           onUpdateSlideOrder={(nextOrder) => {
             setSlideOrder(nextOrder);
-            if (excalidrawAPI) {
+            if (canvasAPI) {
               schedulePersist(
-                excalidrawAPI.getSceneElements(),
-                excalidrawAPI.getAppState(),
-                excalidrawAPI.getFiles(),
+                canvasAPI.getSceneElements(),
+                canvasAPI.getAppState(),
+                canvasAPI.getFiles(),
                 undefined,
                 nextOrder,
                 undefined
@@ -1672,11 +1670,11 @@ export default function App() {
               ? hiddenSlideIds.filter((id) => id !== frameId)
               : [...hiddenSlideIds, frameId];
             setHiddenSlideIds(nextHidden);
-            if (excalidrawAPI) {
+            if (canvasAPI) {
               schedulePersist(
-                excalidrawAPI.getSceneElements(),
-                excalidrawAPI.getAppState(),
-                excalidrawAPI.getFiles(),
+                canvasAPI.getSceneElements(),
+                canvasAPI.getAppState(),
+                canvasAPI.getFiles(),
                 undefined,
                 undefined,
                 nextHidden
@@ -1697,13 +1695,13 @@ export default function App() {
           canEdit={canEdit}
           isCloudScene={isCloudScene}
           onSaveNamedVersion={async (name) => {
-            if (!user || !excalidrawAPI || !isCloudScene) return;
+            if (!user || !canvasAPI || !isCloudScene) return;
             try {
               const ver = await saveSceneVersion(
                 activeSceneId,
                 user,
                 name,
-                excalidrawAPI.getSceneElements(),
+                canvasAPI.getSceneElements(),
                 false
               );
               setVersions((prev) => [ver, ...prev]);
@@ -1714,14 +1712,14 @@ export default function App() {
             }
           }}
           onRestoreVersion={async (ver) => {
-            if (!excalidrawAPI) return;
+            if (!canvasAPI) return;
             try {
-              const parsed = JSON.parse(ver.elementsJson) as ExcalidrawElement[];
+              const parsed = JSON.parse(ver.elementsJson) as CanvasElement[];
               if (!Array.isArray(parsed)) {
                 throw new Error("Snapshot payload is not valid.");
               }
-              const files = excalidrawAPI.getFiles();
-              const appState = excalidrawAPI.getAppState();
+              const files = canvasAPI.getFiles();
+              const appState = canvasAPI.getAppState();
               lastCloudDigestRef.current = "";
               loadIntoCanvas(parsed, files, false);
               if (isRoomActiveRef.current && roomClientRef.current) {
@@ -1783,17 +1781,17 @@ export default function App() {
             }
           }}
           onJumpToComment={(c) => {
-            if (!excalidrawAPI) return;
+            if (!canvasAPI) return;
             const el = c.elementId
-              ? excalidrawAPI
+              ? canvasAPI
                   .getSceneElements()
                   .find((item) => item.id === c.elementId && !item.isDeleted)
               : null;
             if (el) {
-              excalidrawAPI.scrollToContent([el], { fitToViewport: false, animate: true });
+              canvasAPI.scrollToContent([el], { fitToViewport: false, animate: true });
             } else {
-              const appState = excalidrawAPI.getAppState();
-              excalidrawAPI.updateScene({
+              const appState = canvasAPI.getAppState();
+              canvasAPI.updateScene({
                 appState: {
                   scrollX: -c.x + appState.width / (2 * appState.zoom.value),
                   scrollY: -c.y + appState.height / (2 * appState.zoom.value),
@@ -1811,7 +1809,7 @@ export default function App() {
           <AiStudioModal
             open
             onClose={() => setActivePanel("none")}
-            api={excalidrawAPI}
+            api={canvasAPI}
             user={user}
             onSignIn={() => signInWithGoogle().catch((e) => showToast(e.message))}
             isDark={isDark}
@@ -1822,15 +1820,15 @@ export default function App() {
           <ExportModal
             open
             onClose={() => setActivePanel("none")}
-            api={excalidrawAPI}
+            api={canvasAPI}
             sceneTitle={sceneTitle}
             slideOrder={slideOrder}
             hiddenSlideIds={hiddenSlideIds}
             isDark={isDark}
             onImportScene={(elements, _appState, files) => {
               loadIntoCanvas(
-                elements as readonly ExcalidrawElement[],
-                (files || {}) as BinaryFiles,
+                elements as readonly CanvasElement[],
+                (files || {}) as CanvasBinaryFiles,
                 false
               );
             }}
@@ -1861,7 +1859,7 @@ export default function App() {
               setRoomLink(null);
               setRoomPeers([]);
               setFollowingPeerUid(null);
-              excalidrawAPI?.updateScene({
+              canvasAPI?.updateScene({
                 collaborators: new Map(),
                 captureUpdate: CaptureUpdateAction.NEVER,
               });
@@ -1878,7 +1876,7 @@ export default function App() {
               );
             }}
             onCreateEncryptedShare={async () => {
-              if (!user || !activeTeamId || !excalidrawAPI) {
+              if (!user || !activeTeamId || !canvasAPI) {
                 throw new Error("Sign in to generate an encrypted share link.");
               }
               const { shareId, keyString } = await createEncryptedShare({
@@ -1889,8 +1887,8 @@ export default function App() {
                     : activeSceneId,
                 title: sceneTitle,
                 userId: user.uid,
-                elements: excalidrawAPI.getSceneElements(),
-                files: excalidrawAPI.getFiles(),
+                elements: canvasAPI.getSceneElements(),
+                files: canvasAPI.getFiles(),
               });
               return buildEncryptedLink("share", shareId, keyString);
             }}
@@ -1934,7 +1932,7 @@ export default function App() {
         currentIndex={slideIndex}
         onChangeIndex={setSlideIndex}
         onExit={handleExitPresentation}
-        api={excalidrawAPI}
+        api={canvasAPI}
         laserActive={laserActive}
         onToggleLaser={handleToggleLaser}
         sceneTitle={sceneTitle}

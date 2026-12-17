@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { X, MessageSquare, CheckCircle2, RotateCcw, Send, MapPin } from "lucide-react";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { sceneCoordsToViewportCoords } from "../lib/excalidrawAdapter";
+import {
+  type CanvasImperativeAPI,
+  sceneCoordsToViewportCoords,
+} from "../lib/canvasAdapter";
 import type { CanvasComment, TeamMember } from "../types/studio";
 
 interface CommentsOverlayProps {
-  api: ExcalidrawImperativeAPI | null;
+  api: CanvasImperativeAPI | null;
   comments: CanvasComment[];
   visible: boolean;
   selectedCommentId: string | null;

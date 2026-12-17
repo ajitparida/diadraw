@@ -1,6 +1,6 @@
 # DiaDraw Studio
 
-**DiaDraw Studio** is a collaborative, local-first hand-drawn whiteboard studio built on [`@excalidraw/excalidraw`](https://github.com/excalidraw/excalidraw), React 19, Vite, Express, WebSockets, Cloud Firestore, and the Google Gemini Interactions API.
+**DiaDraw Studio** is a collaborative, local-first hand-drawn whiteboard studio built on the DiaDraw Sketch Engine, React 19, Vite, Express, WebSockets, Cloud Firestore, and the Google Gemini Interactions API.
 
 It pairs zero-latency offline drawing in IndexedDB with team workspaces, end-to-end encrypted (AES-GCM 256-bit) live rooms and share links, frame-based presentation decks with PDF export, reusable shape libraries, anchored canvas comments, version snapshots, and AI diagram/UI synthesis.
 
@@ -8,7 +8,7 @@ It pairs zero-latency offline drawing in IndexedDB with team workspaces, end-to-
 
 ## Key Capabilities
 
-- **Hand-Drawn Whiteboard Canvas (`@excalidraw/excalidraw@0.18.1`)**: Sketching, arrows, text, frames, embedded images, hand-drawn & code fonts (Excalifont, Virgil, Cascadia), light/dark/system themes, and `.excalidraw` / PNG / SVG / PDF exports.
+- **Hand-Drawn Whiteboard Canvas (`SketchCanvas`)**: Sketching, arrows, text, frames, embedded images, hand-drawn & code fonts, light/dark/system themes, and `.diadraw` / PNG / SVG / PDF exports.
 - **Local-First Persistence + Cloud Sync**:
   - Instant browser persistence in **IndexedDB** (`diadraw-studio-db`, 300 ms debounce + visibility/unload flush), including a guest scratchpad with one-click migration upon sign-in.
   - Debounced **Cloud Firestore** sync (1.5 s debounce with `hashElementsVersion` digest deduplication) using 700 KB chunked element storage, incremental image file deduplication, automatic 10-minute checkpoint versions, and offline dirty-queue recovery on reconnect.
@@ -18,11 +18,11 @@ It pairs zero-latency offline drawing in IndexedDB with team workspaces, end-to-
   - **Live Rooms (`?room=...#key=...`)**: Real-time WebSocket relay (`/ws/room`) transmitting AES-GCM 256-bit encrypted element deltas, binary files, cursors, laser pointers, selections, and follow-peer viewports. The decryption key stays strictly in the URL `#key=` hash fragment.
   - **Read-Only Encrypted Shares (`?share=...#key=...`)**: Snapshot ciphertexts stored in Firestore with revocation support (`revoked: true`).
 - **Presentations & PDF Slide Decks**: Turn canvas Frames into ordered slides, toggle slide visibility, present full-screen with laser pointer and keyboard navigation, or export multi-page PDF decks via `jspdf`.
-- **Shape Libraries & Built-In Kits**: Personal Excalidraw `.excalidrawlib` import/export, remote `#addLibrary=` HTTPS import, shared Team Libraries in Firestore, and built-in kits (*System Architecture*, *UI Wireframe Kit*, *Sticky Notes & Planning*).
+- **Shape Libraries & Built-In Kits**: Personal `.diadrawlib` import/export, remote `#addLibrary=` HTTPS import, shared Team Libraries in Firestore, and built-in kits (*System Architecture*, *UI Wireframe Kit*, *Sticky Notes & Planning*).
 - **Anchored Comments & Version History**: Pin threaded discussions directly onto canvas elements or coordinates with live viewport tracking, plus named checkpoints and 10-minute autosaves.
 - **AI & Mermaid Studio**:
-  - **Text-to-Diagram**: Natural language to Mermaid via server-side Gemini (`gemini-4-hydrogen`) with closed-loop server structural validation and client `mermaid.parse` error-guided repair.
-  - **Mermaid Import**: 100% offline/client-side Mermaid editor converting flowcharts, sequence, and class diagrams to editable Excalidraw shapes (and ER/state/other types to crisp SVG images).
+  - **Text-to-Diagram**: Natural language to Mermaid via server-side Gemini (`gemini-3.5-flash-lite` default, with low-latency fallback) with closed-loop server structural validation and client `mermaid.parse` error-guided repair.
+  - **Mermaid Import**: 100% offline/client-side Mermaid editor converting flowcharts, sequence, and class diagrams to editable vector shapes (and ER/state/other types to crisp SVG images).
   - **Wireframe-to-Code**: Multimodal canvas PNG snapshot to React + Tailwind JSX with an isolated zero-script `<iframe sandbox="">` preview.
 
 ---
@@ -32,7 +32,7 @@ It pairs zero-latency offline drawing in IndexedDB with team workspaces, end-to-
 | Layer | Technology |
 | :--- | :--- |
 | **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS v4, `lucide-react` |
-| **Canvas Engine** | `@excalidraw/excalidraw` `0.18.1`, `@excalidraw/mermaid-to-excalidraw`, `mermaid` |
+| **Canvas Engine** | DiaDraw Sketch Engine (`canvasAdapter.ts`), `mermaid` |
 | **Local Storage** | IndexedDB via `idb`, Web Crypto API (AES-GCM 256-bit) |
 | **Backend & Realtime** | Node.js, Express 4, `ws` (`/ws/room`), `tsx` |
 | **Auth & Database** | Firebase Auth (Google Sign-In), Cloud Firestore, `firebase-admin` |
@@ -61,7 +61,7 @@ cp .env.example .env
 
 Variables in [`.env.example`](./.env.example):
 - `GEMINI_API_KEY`: Server-side API key for `@google/genai` (never exposed to the client).
-- `GEMINI_MODEL`: Defaults to `gemini-4-hydrogen`.
+- `GEMINI_MODEL`: Defaults to `gemini-3.5-flash-lite` (with automatic fallback on `429`/`503` if overridden).
 - `APP_URL`: Hosted application URL.
 - `PORT`: Server port (defaults to `3000`).
 
@@ -87,7 +87,7 @@ npm start                     # Serve dist/ + API + /ws/room on port 3000
 | Command | Description |
 | :--- | :--- |
 | `npm run dev` | Starts `tsx server.ts` in development mode with Vite middleware and `/ws/room` WebSockets on port `3000`. |
-| `npm run build` | Builds the optimized React SPA into `dist/` with manual vendor chunks (`firebase`, `excalidraw`, lazy modals). |
+| `npm run build` | Builds the optimized React SPA into `dist/` with manual vendor chunks (`firebase`, `canvas-engine`, lazy modals). |
 | `npm start` | Runs `NODE_ENV=production tsx server.ts`, serving static `dist/`, AI APIs, and `/ws/room`. |
 | `npm run lint` | Runs `tsc --noEmit` across the entire TypeScript codebase. |
 | `npm test` | Runs Vitest unit tests in `src/lib/__tests__/core.test.ts`. |
@@ -103,7 +103,7 @@ DiaDraw Studio supports stateless URL-driven entry flows:
 - **Encrypted Live Room**: `/?room=<roomId>#key=<base64url-256bit-key>`
 - **Encrypted Read-Only Share**: `/?share=<shareId>#key=<base64url-256bit-key>`
 - **Team Invite**: `/?invite=<inviteId>` (applied after Google Sign-In)
-- **External Library Import**: `/#addLibrary=<https-encoded-excalidrawlib-url>` (strictly requires `https://`)
+- **External Library Import**: `/#addLibrary=<https-encoded-diadrawlib-url>` (strictly requires `https://`)
 
 ---
 
@@ -118,7 +118,7 @@ DiaDraw Studio supports stateless URL-driven entry flows:
 ├── security_spec.md                  # Security invariants, adversarial test matrix, and runtime controls
 ├── vite.config.ts                    # Vite 8 build config, asset copy plugin, and vendor chunk splitting
 ├── docs/
-│   ├── ARCHITECTURE.md               # System architecture, Excalidraw integration, persistence & E2EE protocols
+│   ├── ARCHITECTURE.md               # System architecture, SketchCanvas integration, persistence & E2EE protocols
 │   ├── AGENT_ARCHITECTURE.md         # AI/agentic synthesis pipelines, error-repair loops, sandboxing & guardrails
 │   └── DEPLOYMENT.md                 # Production build, Cloud Run / Node ops runbook & scaling considerations
 └── src/
@@ -128,7 +128,7 @@ DiaDraw Studio supports stateless URL-driven entry flows:
     ├── types/studio.ts               # Shared TypeScript domain interfaces
     ├── data/builtInLibraries.ts      # Built-in shape kits (System Architecture, UI Wireframes, Sticky Notes)
     ├── lib/
-    │   ├── excalidrawAdapter.ts      # Central @excalidraw/excalidraw facade, SVG thumbnails & PDF deck exporter
+    │   ├── canvasAdapter.ts          # Central SketchCanvas facade, Mermaid converter, SVG thumbnails & PDF deck exporter
     │   ├── localDb.ts                # IndexedDB (idb) persistence for scenes, theme & personal shape libraries
     │   ├── cloudWorkspace.ts         # Firestore CRUD, batched chunked saves, RBAC helpers & encrypted shares
     │   ├── chunking.ts               # 700 KB element chunking, LWW version merge & 24h tombstone pruning
@@ -140,13 +140,13 @@ DiaDraw Studio supports stateless URL-driven entry flows:
     └── components/
         ├── TopStudioBar.tsx          # Header bar, scene title, save status, room status & panel toggles
         ├── WorkspaceSidebar.tsx      # Team switcher, folders, filters (all/recent/starred), search & scene list
-        ├── LibrariesDrawer.tsx       # Built-in kits, personal .excalidrawlib & shared team libraries
+        ├── LibrariesDrawer.tsx       # Built-in kits, personal .diadrawlib & shared team libraries
         ├── SlidesAndPresentation.tsx # Slide sorter drawer, full-screen presenter overlay, laser & PDF export
         ├── CommentsPanel.tsx         # Viewport-projected canvas comment pins & threaded reply drawer
         ├── HistoryDrawer.tsx         # Named checkpoints & 10-minute autosave timeline with restore
         ├── AiStudioModal.tsx         # Text-to-Diagram, offline Mermaid Import & Wireframe-to-Code studio
         ├── ShareAndTeamModal.tsx     # E2EE live room launcher, share snapshots, team creation & role invites
-        ├── ExportModal.tsx           # PNG, SVG, .excalidraw JSON, and PDF slide deck export dialog
+        ├── ExportModal.tsx           # PNG, SVG, .diadraw JSON, and PDF slide deck export dialog
         ├── AboutModal.tsx            # Encryption, AI processing notice & open-source attributions
         └── ErrorBoundary.tsx         # Graceful recovery UI for uncaught rendering/Firestore errors
 ```
@@ -155,7 +155,7 @@ DiaDraw Studio supports stateless URL-driven entry flows:
 
 ## Documentation Index
 
-- **[System Architecture](./docs/ARCHITECTURE.md)** — Frontend Excalidraw integration, ref-based loop prevention, IndexedDB + Firestore chunked persistence, E2EE live-room WebSocket protocol, and schema topology.
-- **[AI & Agent Architecture](./docs/AGENT_ARCHITECTURE.md)** — Gemini `gemini-4-hydrogen` Interactions API pipelines, closed-loop Mermaid validation & self-correction, multimodal Wireframe-to-Code sandboxing, rate limits, and contributor invariants.
+- **[System Architecture](./docs/ARCHITECTURE.md)** — Frontend SketchCanvas integration, ref-based loop prevention, IndexedDB + Firestore chunked persistence, E2EE live-room WebSocket protocol, and schema topology.
+- **[AI & Agent Architecture](./docs/AGENT_ARCHITECTURE.md)** — Gemini Interactions API pipelines (`gemini-3.5-flash-lite` default + fallback), closed-loop Mermaid validation & self-correction, multimodal Wireframe-to-Code sandboxing, rate limits, and contributor invariants.
 - **[Deployment & Production Runbook](./docs/DEPLOYMENT.md)** — Production build verification, Firebase & Firestore rules deployment, environment setup, scaling topology notes for stateful rooms, and launch checklist.
 - **[Security Specification](./security_spec.md)** — Firestore RBAC invariants, adversarial payload defenses, and runtime/AI/WebSocket security controls.

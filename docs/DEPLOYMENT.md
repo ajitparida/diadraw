@@ -11,7 +11,7 @@ This runbook covers building, configuring, securing, and operating **DiaDraw Stu
 | Variable | Required | Default | Purpose |
 | :--- | :--- | :--- | :--- |
 | `GEMINI_API_KEY` | For AI routes | — | Server-side key for `@google/genai` (`/api/ai/text-to-diagram`, `/api/ai/wireframe-to-code`). Never expose with a `VITE_` prefix. |
-| `GEMINI_MODEL` | No | `gemini-4-hydrogen` | Gemini model passed to `ai.interactions.create`. |
+| `GEMINI_MODEL` | No | `gemini-3.5-flash-lite` | Gemini model passed to `ai.interactions.create` (auto-falls back to `gemini-3.5-flash-lite` on `429`/`503`). |
 | `PORT` | No | `3000` | HTTP + WebSocket listening port (`0.0.0.0:PORT`). |
 | `NODE_ENV` | Production | `development` | Must be `"production"` for `server.ts` to serve compiled `dist/` instead of mounting Vite dev middleware. |
 | `APP_URL` | Hosted envs | — | Public HTTPS origin where the service is hosted. |
@@ -62,7 +62,7 @@ npm start                     # Runs: NODE_ENV=production tsx server.ts
 ### Build Output Verification (`vite.config.ts`)
 `npm run build` produces:
 - `dist/index.html` and hashed assets in `dist/assets/`
-- Dedicated vendor chunks (`firebase-*.js`, `excalidraw-*.js`) and lazy-loaded chunks for `AiStudioModal`, `ShareAndTeamModal`, `ExportModal`, `AboutModal`, `mermaid`, and `jspdf`
+- Dedicated vendor chunks (`firebase-*.js`, `canvas-engine-*.js`) and lazy-loaded chunks for `AiStudioModal`, `ShareAndTeamModal`, `ExportModal`, `AboutModal`, `mermaid`, and `jspdf`
 - Copied static assets under `dist/src/assets/` (if present) via the `copy-unbundled-src-assets` plugin
 
 ---

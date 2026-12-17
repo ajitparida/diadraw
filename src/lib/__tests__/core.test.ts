@@ -13,7 +13,7 @@ import {
   decryptPayload,
 } from "../crypto";
 import { orderSlides } from "../slides";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { CanvasElement } from "../canvasAdapter";
 
 describe("chunking & per-element merge", () => {
   it("splits elements into bounded chunks and reassembles cleanly", () => {
@@ -70,7 +70,7 @@ describe("presentation slide ordering", () => {
       { id: "f1", type: "frame", x: 0, y: 0, width: 800, height: 450, name: "Intro", isDeleted: false },
       { id: "f2", type: "frame", x: 900, y: 0, width: 800, height: 450, name: "Arch", isDeleted: false },
       { id: "f3", type: "frame", x: 1800, y: 0, width: 800, height: 450, name: "Summary", isDeleted: false },
-    ] as unknown as ExcalidrawElement[];
+    ] as unknown as CanvasElement[];
 
     const ordered = orderSlides(frames, ["f2", "f1"], ["f1"]);
     expect(ordered.map((s) => s.frame.id)).toEqual(["f2", "f1", "f3"]);

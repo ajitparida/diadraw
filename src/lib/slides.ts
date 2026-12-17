@@ -1,10 +1,7 @@
-import type {
-  ExcalidrawElement,
-  ExcalidrawFrameLikeElement,
-} from "@excalidraw/excalidraw/element/types";
+import type { CanvasElement, CanvasFrameElement } from "./canvasAdapter";
 import type { SlideItem } from "../types/studio";
 
-export function isFrameElement(el: ExcalidrawElement): el is ExcalidrawFrameLikeElement {
+export function isFrameElement(el: CanvasElement): el is CanvasFrameElement {
   return !el.isDeleted && (el.type === "frame" || el.type === "magicframe");
 }
 
@@ -13,7 +10,7 @@ export function isFrameElement(el: ExcalidrawElement): el is ExcalidrawFrameLike
  * falling back to spatial top-to-bottom, left-to-right order for newly added frames.
  */
 export function orderSlides(
-  elements: readonly ExcalidrawElement[],
+  elements: readonly CanvasElement[],
   slideOrder: readonly string[],
   hiddenSlideIds: readonly string[]
 ): SlideItem[] {

@@ -18,8 +18,7 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { BinaryFiles } from "@excalidraw/excalidraw/types";
+import type { CanvasBinaryFiles, CanvasElement } from "./canvasAdapter";
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from "./firebase";
 import { chunkElements, collectReferencedFileIds, unchunkElements } from "./chunking";
 import {
@@ -387,8 +386,8 @@ export async function saveCloudScene(params: {
   title: string;
   searchText: string;
   thumbnailSvg: string;
-  elements: readonly ExcalidrawElement[];
-  files: BinaryFiles;
+  elements: readonly CanvasElement[];
+  files: CanvasBinaryFiles;
   slideOrder: string[];
   hiddenSlideIds: string[];
   viewBackgroundColor?: string;
@@ -518,8 +517,8 @@ export async function saveCloudScene(params: {
 
 export async function loadCloudSceneData(sceneId: string): Promise<{
   meta: SceneMeta;
-  elements: ExcalidrawElement[];
-  files: BinaryFiles;
+  elements: CanvasElement[];
+  files: CanvasBinaryFiles;
   uploadedFileIds: Set<string>;
 }> {
   let metaSnap;
@@ -565,9 +564,9 @@ export async function loadCloudSceneData(sceneId: string): Promise<{
     .sort((a, b) => a.index - b.index)
     .map((c) => c.elementsJson);
 
-  const elements = unchunkElements<ExcalidrawElement>(orderedChunks);
+  const elements = unchunkElements<CanvasElement>(orderedChunks);
 
-  const files: BinaryFiles = {};
+  const files: CanvasBinaryFiles = {};
   const uploadedFileIds = new Set<string>();
   try {
     const fileSnaps = await getDocs(query(collection(db, "scenes", sceneId, "files"), limit(50)));
@@ -575,9 +574,9 @@ export async function loadCloudSceneData(sceneId: string): Promise<{
       const f = d.data() as { fileId: string; mimeType: string; dataURL: string; created: number };
       uploadedFileIds.add(f.fileId);
       files[f.fileId] = {
-        id: f.fileId as BinaryFiles[string]["id"],
-        mimeType: f.mimeType as BinaryFiles[string]["mimeType"],
-        dataURL: f.dataURL as BinaryFiles[string]["dataURL"],
+        id: f.fileId as CanvasBinaryFiles[string]["id"],
+        mimeType: f.mimeType as CanvasBinaryFiles[string]["mimeType"],
+        dataURL: f.dataURL as CanvasBinaryFiles[string]["dataURL"],
         created: f.created,
       };
     }
@@ -628,7 +627,7 @@ export async function saveSceneVersion(
   sceneId: string,
   user: User,
   name: string,
-  elements: readonly ExcalidrawElement[],
+  elements: readonly CanvasElement[],
   isAutosave: boolean
 ): Promise<SceneVersion> {
   const versionId = `ver_${crypto.randomUUID()}`;
@@ -842,8 +841,8 @@ export async function createEncryptedShare(params: {
   sceneId: string;
   title: string;
   userId: string;
-  elements: readonly ExcalidrawElement[];
-  files: BinaryFiles;
+  elements: readonly CanvasElement[];
+  files: CanvasBinaryFiles;
 }): Promise<{ shareId: string; keyString: string }> {
   const shareId = `shr_${crypto.randomUUID()}`;
   const keyString = await generateEncryptionKeyString();
@@ -880,7 +879,7 @@ export async function createEncryptedShare(params: {
 export async function loadEncryptedShare(
   shareId: string,
   keyString: string
-): Promise<{ title: string; elements: ExcalidrawElement[]; files: BinaryFiles }> {
+): Promise<{ title: string; elements: CanvasElement[]; files: CanvasBinaryFiles }> {
   let snap;
   try {
     snap = await getDoc(doc(db, "shares", shareId));
@@ -898,7 +897,7 @@ export async function loadEncryptedShare(
   }
 
   const key = await importEncryptionKey(keyString);
-  return decryptPayload<{ title: string; elements: ExcalidrawElement[]; files: BinaryFiles }>(
+  return decryptPayload<{ title: string; elements: CanvasElement[]; files: CanvasBinaryFiles }>(
     record.iv,
     record.ciphertext,
     key

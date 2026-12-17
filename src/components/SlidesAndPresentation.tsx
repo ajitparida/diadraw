@@ -12,17 +12,17 @@ import {
   Download,
   Crosshair,
 } from "lucide-react";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import {
-  convertToExcalidrawElements,
+  type CanvasImperativeAPI,
+  convertToCanvasElements,
   exportSlidesToPdf,
-} from "../lib/excalidrawAdapter";
+} from "../lib/canvasAdapter";
 import type { SlideItem } from "../types/studio";
 
 interface SlidesDrawerProps {
   open: boolean;
   onClose: () => void;
-  api: ExcalidrawImperativeAPI | null;
+  api: CanvasImperativeAPI | null;
   slides: SlideItem[];
   onUpdateSlideOrder: (nextOrder: string[]) => void;
   onToggleSlideHidden: (frameId: string) => void;
@@ -65,7 +65,7 @@ export const SlidesDrawer: React.FC<SlidesDrawerProps> = ({
     const lastSlide = slides[slides.length - 1]?.frame;
     const x = lastSlide ? lastSlide.x + lastSlide.width + 80 : 100;
     const y = lastSlide ? lastSlide.y : 100;
-    const created = convertToExcalidrawElements([
+    const created = convertToCanvasElements([
       {
         type: "frame",
         x,
@@ -231,7 +231,7 @@ interface PresentationOverlayProps {
   currentIndex: number;
   onChangeIndex: (idx: number) => void;
   onExit: () => void;
-  api: ExcalidrawImperativeAPI | null;
+  api: CanvasImperativeAPI | null;
   laserActive: boolean;
   onToggleLaser: () => void;
   sceneTitle: string;

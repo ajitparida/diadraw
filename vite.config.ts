@@ -50,7 +50,7 @@ export default defineConfig(() => {
               return "firebase";
             }
             if (id.includes("node_modules/@excalidraw/excalidraw")) {
-              return "excalidraw";
+              return "canvas-engine";
             }
             return undefined;
           },
