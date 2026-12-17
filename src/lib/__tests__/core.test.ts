@@ -14,6 +14,7 @@ import {
 } from "../crypto";
 import { orderSlides } from "../slides";
 import type { CanvasElement } from "../canvasAdapter";
+import { isUnnormalizedLinearElement, normalizeLinearElements } from "../linearNormalization";
 
 describe("chunking & per-element merge", () => {
   it("splits elements into bounded chunks and reassembles cleanly", () => {
@@ -99,5 +100,57 @@ describe("sync pruning & file garbage collection", () => {
       { isDeleted: false, fileId: null },
     ]);
     expect(Array.from(refs)).toEqual(["img_1"]);
+  });
+});
+
+describe("linear element normalization", () => {
+  it("preserves reference when all linear elements already start at [0, 0]", () => {
+    const elements = [
+      { id: "r1", type: "rectangle", x: 10, y: 20 },
+      { id: "a1", type: "arrow", x: 100, y: 200, points: [[0, 0], [50, 25]] },
+      { id: "l1", type: "line", x: 40, y: 60, points: [[0, 0], [0, 80]] },
+    ] as unknown as CanvasElement[];
+
+    expect(elements.some(isUnnormalizedLinearElement)).toBe(false);
+    const result = normalizeLinearElements(elements);
+    expect(result).toBe(elements);
+  });
+
+  it("shifts points to start at [0, 0] and adjusts x/y for unnormalized arrows and lines", () => {
+    const elements = [
+      {
+        id: "arrow_bad",
+        type: "arrow",
+        x: 100,
+        y: 200,
+        points: [[25, -10], [75, 40], [125, 40]],
+      },
+      {
+        id: "line_bad",
+        type: "line",
+        x: 50,
+        y: 80,
+        points: [[-12, 8], [18, 28]],
+      },
+    ] as unknown as CanvasElement[];
+
+    expect(elements.every(isUnnormalizedLinearElement)).toBe(true);
+    const normalized = normalizeLinearElements(elements) as unknown as Array<{
+      id: string;
+      x: number;
+      y: number;
+      points: [number, number][];
+    }>;
+
+    expect(normalized[0].x).toBe(125);
+    expect(normalized[0].y).toBe(190);
+    expect(normalized[0].points).toEqual([[0, 0], [50, 50], [100, 50]]);
+
+    expect(normalized[1].x).toBe(38);
+    expect(normalized[1].y).toBe(88);
+    expect(normalized[1].points).toEqual([[0, 0], [30, 20]]);
+    expect(normalized.some((el) => isUnnormalizedLinearElement(el as unknown as CanvasElement))).toBe(
+      false
+    );
   });
 });

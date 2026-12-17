@@ -2,7 +2,11 @@ import React, { useState } from "react";
 import type { User } from "firebase/auth";
 import { X, Shapes, Plus, Upload, Cloud, Check } from "lucide-react";
 import { BUILT_IN_SHAPE_KITS } from "../data/builtInLibraries";
-import { type CanvasImperativeAPI, loadLibraryFromBlob } from "../lib/canvasAdapter";
+import {
+  type CanvasImperativeAPI,
+  loadLibraryFromBlob,
+  normalizeLinearElements,
+} from "../lib/canvasAdapter";
 import type { TeamLibrary } from "../types/studio";
 
 interface LibrariesDrawerProps {
@@ -41,7 +45,7 @@ export const LibrariesDrawer: React.FC<LibrariesDrawerProps> = ({
     const appState = api.getAppState();
     const centerX = -appState.scrollX + appState.width / (2 * appState.zoom.value) - 80;
     const centerY = -appState.scrollY + appState.height / (2 * appState.zoom.value) - 50;
-    const newEls = createFn(Math.round(centerX), Math.round(centerY));
+    const newEls = normalizeLinearElements(createFn(Math.round(centerX), Math.round(centerY)));
     const existing = api.getSceneElements();
     api.updateScene({ elements: [...existing, ...newEls] });
     setStatusMsg("Added shape to canvas.");

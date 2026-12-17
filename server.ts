@@ -6,14 +6,30 @@ import path from "path";
 import { randomUUID } from "crypto";
 import { fileURLToPath } from "url";
 import { WebSocketServer, WebSocket } from "ws";
-import { initializeApp, getApps, getApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
-import { GoogleGenAI } from "@google/genai";
+import type { GoogleGenAI } from "@google/genai";
+import type { App as FirebaseAdminApp } from "firebase-admin/app";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT || 3000);
+function parseCliFlag(name: string): string | undefined {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === `--${name}` && i + 1 < args.length) {
+      return args[i + 1];
+    }
+    if (arg.startsWith(`--${name}=`)) {
+      return arg.slice(name.length + 3);
+    }
+  }
+  return undefined;
+}
+
+const cliPort = Number(parseCliFlag("port"));
+const PORT =
+  Number.isFinite(cliPort) && cliPort > 0 ? cliPort : Number(process.env.PORT || 3000);
+const HOST = parseCliFlag("host") || process.env.HOST || "0.0.0.0";
 const FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_MODEL = process.env.GEMINI_MODEL || FALLBACK_GEMINI_MODEL;
 
@@ -31,18 +47,26 @@ try {
   firebaseProjectId = "";
 }
 
-const adminApp = firebaseProjectId
-  ? getApps().length
-    ? getApp()
-    : initializeApp({ projectId: firebaseProjectId })
-  : null;
+let cachedAdminApp: FirebaseAdminApp | null = null;
+async function getAdminAuth() {
+  if (!firebaseProjectId) return null;
+  const [{ initializeApp, getApps, getApp }, { getAuth }] = await Promise.all([
+    import("firebase-admin/app"),
+    import("firebase-admin/auth"),
+  ]);
+  if (!cachedAdminApp) {
+    cachedAdminApp = getApps().length ? getApp() : initializeApp({ projectId: firebaseProjectId });
+  }
+  return getAuth(cachedAdminApp);
+}
 
-function getGeminiClient(): GoogleGenAI {
+async function getGeminiClient(): Promise<GoogleGenAI> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not configured on the server.");
   }
-  return new GoogleGenAI({
+  const { GoogleGenAI: GenAI } = await import("@google/genai");
+  return new GenAI({
     apiKey,
     httpOptions: { headers: { "User-Agent": "aistudio-build" } },
   });
@@ -142,7 +166,8 @@ async function requireFirebaseAuth(
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  if (!adminApp) {
+  const adminAuth = await getAdminAuth();
+  if (!adminAuth) {
     res.status(503).json({ error: "Firebase authentication is not initialized on server." });
     return;
   }
@@ -153,7 +178,7 @@ async function requireFirebaseAuth(
     return;
   }
   try {
-    const decoded = await getAuth(adminApp).verifyIdToken(token);
+    const decoded = await adminAuth.verifyIdToken(token);
     req.uid = decoded.uid;
     next();
   } catch {
@@ -263,6 +288,10 @@ async function startServer() {
   });
   app.use(express.json({ limit: "6mb" }));
 
+  app.get("/api/health", (_req, res) => {
+    res.json({ ok: true });
+  });
+
   // AI Route 1: Text-to-Diagram with validation & automatic error-guided retries
   app.post(
     "/api/ai/text-to-diagram",
@@ -292,7 +321,7 @@ async function startServer() {
       }
 
       try {
-        const ai = getGeminiClient();
+        const ai = await getGeminiClient();
         const systemInstruction =
           "You convert user descriptions into clean, valid Mermaid diagrams for a whiteboard. " +
           "Default to `flowchart TD` or `flowchart LR` unless the user asks for `sequenceDiagram`, `classDiagram`, `stateDiagram-v2`, or `erDiagram`. " +
@@ -399,7 +428,7 @@ async function startServer() {
       const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
 
       try {
-        const ai = getGeminiClient();
+        const ai = await getGeminiClient();
         const promptText =
           "Convert this hand-drawn UI wireframe into a clean, responsive, self-contained HTML + Tailwind CSS snippet (and matching React JSX component). " +
           "Keep exact layout hierarchy, buttons, inputs, cards, and labels visible in the sketch. " +
@@ -453,14 +482,34 @@ async function startServer() {
     }
   );
 
-  // Vite middleware in development or static dist in production
+  const server = http.createServer(app);
+
+  // Vite middleware in development or static dist in production.
+  // Initialize Vite asynchronously so the HTTP port binds immediately without healthcheck timeouts.
   if (process.env.NODE_ENV !== "production") {
-    const { createServer: createViteServer } = await import("vite");
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
+    const vitePromise = import("vite").then(({ createServer: createViteServer }) =>
+      createViteServer({
+        server: {
+          middlewareMode: true,
+          hmr: process.env.DISABLE_HMR === "true" ? false : { server },
+          ws: process.env.DISABLE_HMR === "true" ? false : { server },
+        },
+        appType: "spa",
+      })
+    );
+    vitePromise.catch((err) => {
+      console.error("Failed to initialize Vite dev middleware:", err);
     });
-    app.use(vite.middlewares);
+    let cachedVite: Awaited<typeof vitePromise> | null = null;
+    app.use(async (req, res, next) => {
+      try {
+        const vite = cachedVite ?? (await vitePromise);
+        cachedVite = vite;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     const distDir = path.resolve(__dirname, "dist");
     app.use(express.static(distDir));
@@ -469,7 +518,6 @@ async function startServer() {
     });
   }
 
-  const server = http.createServer(app);
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
 
   server.on("upgrade", (request, socket, head) => {
@@ -668,8 +716,13 @@ async function startServer() {
     });
   });
 
-  server.listen(PORT, "0.0.0.0", () => {
-    console.log(`DiaDraw Studio server running on http://localhost:${PORT}`);
+  server.on("error", (err) => {
+    console.error("Server failed to listen:", err);
+    process.exit(1);
+  });
+
+  server.listen(PORT, HOST, () => {
+    console.log(`DiaDraw Studio server running on http://${HOST}:${PORT}`);
   });
 }
 

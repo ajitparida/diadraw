@@ -18,6 +18,7 @@ import {
   convertToCanvasElements,
   exportToBlob,
   getNonDeletedElements,
+  normalizeLinearElements,
   parseMermaidToCanvas,
 } from "../lib/canvasAdapter";
 
@@ -274,7 +275,7 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
       themeVariables: { fontSize: "18px" },
     });
 
-    const converted = convertToCanvasElements(elements);
+    const converted = normalizeLinearElements(convertToCanvasElements(elements));
     const existing = api.getSceneElements();
 
     // Offset slightly if canvas already has shapes

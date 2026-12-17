@@ -51,7 +51,9 @@ import {
   getNonDeletedElements,
   getSyncableElements,
   hashElementsVersion,
+  isUnnormalizedLinearElement,
   loadLibraryFromBlob,
+  normalizeLinearElements,
   orderSlides,
   reconcileElements,
   restoreElements,
@@ -467,7 +469,7 @@ export default function App() {
       pendingLocalSaveFnRef.current = null;
       pendingCloudSaveFnRef.current = null;
       isRemoteUpdateRef.current = true;
-      const restored = restoreElements(elements, null);
+      const restored = normalizeLinearElements(restoreElements(elements, null));
       const hasBg = Boolean(appStateExtras?.viewBackgroundColor);
       const hasGrid = typeof appStateExtras?.gridModeEnabled === "boolean";
       if (hasBg || hasGrid) {
@@ -520,10 +522,12 @@ export default function App() {
           if (!activeApi) return;
           isRemoteUpdateRef.current = true;
           const localEls = activeApi.getSceneElementsIncludingDeleted();
-          const merged = reconcileElements(
-            localEls as Parameters<typeof reconcileElements>[0],
-            remoteEls as unknown as Parameters<typeof reconcileElements>[1],
-            activeApi.getAppState()
+          const merged = normalizeLinearElements(
+            reconcileElements(
+              localEls as Parameters<typeof reconcileElements>[0],
+              remoteEls as unknown as Parameters<typeof reconcileElements>[1],
+              activeApi.getAppState()
+            )
           );
           activeApi.updateScene({
             elements: merged,
@@ -1031,10 +1035,13 @@ export default function App() {
     (elements: readonly CanvasElement[], appState: CanvasAppState, files: CanvasBinaryFiles) => {
       if (isRemoteUpdateRef.current) return;
 
-      const frameSig = getFrameSignature(elements);
+      const hasUnnormalized = elements.some(isUnnormalizedLinearElement);
+      const safeElements = hasUnnormalized ? normalizeLinearElements(elements) : elements;
+
+      const frameSig = getFrameSignature(safeElements);
       if (frameSig !== lastFrameSignatureRef.current) {
         lastFrameSignatureRef.current = frameSig;
-        setElementsSnapshot(elements);
+        setElementsSnapshot(safeElements);
       }
 
       if (
@@ -1049,14 +1056,45 @@ export default function App() {
         });
       }
 
+      const isInteracting =
+        Boolean(appState.newElement) ||
+        Boolean(appState.resizingElement) ||
+        Boolean(appState.multiElement) ||
+        Boolean(appState.editingLinearElement) ||
+        appState.selectedElementsAreBeingDragged ||
+        appState.isResizing ||
+        appState.isRotating ||
+        appState.cursorButton === "down";
+
+      if (hasUnnormalized && !isInteracting) {
+        queueMicrotask(() => {
+          const api = canvasAPIRef.current;
+          if (!api || isRemoteUpdateRef.current) return;
+          const latest = api.getSceneElementsIncludingDeleted();
+          if (latest.some(isUnnormalizedLinearElement)) {
+            isRemoteUpdateRef.current = true;
+            try {
+              api.updateScene({
+                elements: normalizeLinearElements(latest),
+                captureUpdate: CaptureUpdateAction.NEVER,
+              });
+            } finally {
+              setTimeout(() => {
+                isRemoteUpdateRef.current = false;
+              }, 0);
+            }
+          }
+        });
+      }
+
       if (isRoomActiveRef.current && roomClientRef.current) {
-        const syncable = getSyncableElements(elements);
+        const syncable = getSyncableElements(safeElements);
         roomClientRef.current.broadcastElements(syncable);
         if (files && Object.keys(files).length > 0) {
           roomClientRef.current.broadcastFiles(files, syncable);
         }
       }
-      schedulePersist(elements, appState, files);
+      schedulePersist(safeElements, appState, files);
     },
     [schedulePersist]
   );

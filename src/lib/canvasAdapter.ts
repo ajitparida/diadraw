@@ -97,6 +97,12 @@ export {
   orderSlides,
 };
 
+export {
+  isUnnormalizedLinearElement,
+  normalizeLinearElement,
+  normalizeLinearElements,
+} from "./linearNormalization";
+
 /**
  * Excludes invisibly small elements and soft-deleted tombstones older than 24 hours.
  */
