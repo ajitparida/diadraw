@@ -18,6 +18,7 @@ import {
   exportSlidesToPdf,
 } from "../lib/canvasAdapter";
 import type { SlideItem } from "../types/studio";
+import { ResponsiveDrawerSheet } from "./ResponsiveDrawerSheet";
 
 interface SlidesDrawerProps {
   open: boolean;
@@ -100,9 +101,11 @@ export const SlidesDrawer: React.FC<SlidesDrawerProps> = ({
   };
 
   return (
-    <aside
-      aria-label="Presentation Slides"
-      className="w-[290px] shrink-0 h-full flex flex-col border-l border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] z-20"
+    <ResponsiveDrawerSheet
+      open={open}
+      onClose={onClose}
+      ariaLabel="Presentation Slides"
+      desktopWidthClass="md:w-[290px]"
     >
       <div className="px-4 py-3 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex items-center justify-between">
         <h2 className="text-sm font-semibold">Slides ({slides.filter((s) => !s.hidden).length})</h2>
@@ -110,7 +113,7 @@ export const SlidesDrawer: React.FC<SlidesDrawerProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Close slides panel"
-          className="p-1 rounded-md hover:bg-white dark:hover:bg-[#232329]"
+          className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-1.5 inline-flex items-center justify-center rounded-md hover:bg-white dark:hover:bg-[#232329]"
         >
           <X className="w-4 h-4" />
         </button>
@@ -150,7 +153,7 @@ export const SlidesDrawer: React.FC<SlidesDrawerProps> = ({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+      <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-2">
         {slides.length === 0 ? (
           <div className="p-4 rounded-lg border border-dashed border-[#e5e7eb] dark:border-[#2e2e36] text-center space-y-1.5">
             <p className="text-xs font-medium">No frames on canvas yet</p>
@@ -221,7 +224,7 @@ export const SlidesDrawer: React.FC<SlidesDrawerProps> = ({
           ))
         )}
       </div>
-    </aside>
+    </ResponsiveDrawerSheet>
   );
 };
 
@@ -292,7 +295,7 @@ export const PresentationOverlay: React.FC<PresentationOverlayProps> = ({
 
   return (
     <div
-      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-3 py-2 rounded-xl border border-[#e5e7eb] dark:border-[#2e2e36] bg-white/95 dark:bg-[#1b1b1f]/95 backdrop-blur-sm shadow-lg text-[#1b1b1f] dark:text-[#f3f4f6]"
+      className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1.5rem)] flex flex-wrap sm:flex-nowrap items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 rounded-xl border border-[#e5e7eb] dark:border-[#2e2e36] bg-white/95 dark:bg-[#1b1b1f]/95 backdrop-blur-sm shadow-lg text-[#1b1b1f] dark:text-[#f3f4f6]"
       role="region"
       aria-label="Presentation controls"
     >

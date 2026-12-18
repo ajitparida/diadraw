@@ -13,12 +13,14 @@ import {
   FilePlus2,
   HardDrive,
   UploadCloud,
+  X,
 } from "lucide-react";
 import type { Folder, SceneMeta, TeamRole } from "../types/studio";
 import type { UserMembershipEntry } from "../lib/cloudWorkspace";
 
 interface WorkspaceSidebarProps {
   open: boolean;
+  onClose?: () => void;
   user: User | null;
   onSignIn: () => void;
   onSignOut: () => void;
@@ -48,6 +50,7 @@ type SmartFilter = "all" | "starred" | "recent";
 
 export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   open,
+  onClose,
   user,
   onSignIn,
   onSignOut,
@@ -138,10 +141,31 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   };
 
   return (
-    <aside
-      aria-label="Workspace Explorer"
-      className="w-[260px] shrink-0 h-full flex flex-col border-r border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] overflow-hidden select-none z-20"
-    >
+    <>
+      {onClose && (
+        <div
+          className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[1px] md:hidden"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        aria-label="Workspace Explorer"
+        className="fixed inset-y-0 left-0 z-40 w-[min(86vw,310px)] md:static md:inset-auto md:z-20 md:w-[260px] shrink-0 h-full flex flex-col border-r border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] overflow-hidden select-none shadow-2xl md:shadow-none pt-[env(safe-area-inset-top)] md:pt-0 pb-[env(safe-area-inset-bottom)] md:pb-0 pl-[env(safe-area-inset-left)] md:pl-0"
+      >
+        {onClose && (
+          <div className="md:hidden px-3 py-2 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex items-center justify-between">
+            <span className="text-sm font-semibold">Workspace</span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close workspace drawer"
+              className="min-h-[44px] min-w-[44px] -mr-1.5 inline-flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-[#232329]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       {/* Account & Team Switcher */}
       <div className="p-3 border-b border-[#e5e7eb] dark:border-[#2e2e36] space-y-2.5">
         {user ? (
@@ -244,7 +268,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
             <button
               type="button"
               onClick={onSignIn}
-              className="w-full h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-[#6965db] hover:bg-[#5b57d1] text-white text-xs font-semibold transition-colors"
+              className="w-full min-h-[44px] md:min-h-0 md:h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-[#6965db] hover:bg-[#5b57d1] text-white text-xs font-semibold transition-colors"
             >
               <LogIn className="w-3.5 h-3.5" />
               Sign in with Google
@@ -254,13 +278,13 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
       </div>
 
       {/* Scratchpad & Cloud Views */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-4">
+      <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-4">
         {/* Local Scratchpad entry */}
         <div className="space-y-1">
           <button
             type="button"
             onClick={onSelectScratchpad}
-            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${
+            className={`w-full min-h-[44px] md:min-h-0 flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${
               activeSceneId === "guest-scratchpad"
                 ? "bg-[#6965db]/12 text-[#6965db] dark:text-[#8b87ff]"
                 : "hover:bg-white dark:hover:bg-[#232329]"
@@ -286,7 +310,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search scenes & text..."
                   aria-label="Search scenes and diagram text"
-                  className="w-full h-8 pl-8 pr-2.5 text-xs rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#232329] outline-none focus:border-[#6965db]"
+                  className="w-full h-10 md:h-8 pl-8 pr-2.5 text-base md:text-xs rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#232329] outline-none focus:border-[#6965db]"
                 />
               </div>
 
@@ -294,7 +318,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                 <button
                   type="button"
                   onClick={() => onCreateScene(selectedFolderId)}
-                  className="w-full h-8 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#232329] hover:border-[#6965db] text-xs font-medium transition-colors"
+                  className="w-full min-h-[44px] md:min-h-0 md:h-8 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#232329] hover:border-[#6965db] text-xs font-medium transition-colors"
                 >
                   <FilePlus2 className="w-3.5 h-3.5 text-[#6965db] dark:text-[#8b87ff]" />
                   New Cloud Scene
@@ -549,6 +573,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
           </>
         )}
       </div>
-    </aside>
+      </aside>
+    </>
   );
 };

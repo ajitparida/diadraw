@@ -30,10 +30,13 @@
   body,
   #root {
     height: 100%;
+    height: 100dvh;
     width: 100%;
     margin: 0;
     padding: 0;
     overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .font-mono,
@@ -46,6 +49,12 @@
 }
 
 /* Keep DiaDraw canvas crisp and responsive inside the studio frame */
+.diadraw-canvas-host,
+.diadraw-canvas-host .excalidraw {
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
 .diadraw-canvas-host .excalidraw {
   --color-primary: #6965db;
   --color-primary-darker: #5b57d1;
@@ -60,6 +69,75 @@
   --color-primary-darker: #7974f7;
   --color-primary-darkest: #6965db;
   --color-primary-light: #2d2b4e;
+}
+
+@media (max-width: 767px) {
+  .diadraw-canvas-host .excalidraw {
+    --sab: env(safe-area-inset-bottom);
+    --sal: env(safe-area-inset-left);
+    --sar: env(safe-area-inset-right);
+  }
+
+  .diadraw-canvas-host .excalidraw .layer-ui__wrapper {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .diadraw-canvas-host .excalidraw .excalidraw-hyperlinkContainer {
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: min(380px, calc(100vw - 1.5rem)) !important;
+    max-width: calc(100vw - 1.5rem) !important;
+    box-sizing: border-box;
+    gap: 0.25rem;
+  }
+
+  .diadraw-canvas-host .excalidraw .excalidraw-hyperlinkContainer-input {
+    flex: 1 1 auto;
+    width: auto !important;
+    min-width: 0;
+    height: 36px;
+    font-size: 16px;
+  }
+
+  .diadraw-canvas-host .excalidraw .excalidraw-hyperlinkContainer-link {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none !important;
+  }
+
+  .diadraw-canvas-host .excalidraw .excalidraw-hyperlinkContainer__buttons {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .diadraw-canvas-host .excalidraw .excalidraw-hyperlinkContainer .ToolIcon__icon {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .diadraw-canvas-host .excalidraw .Toast {
+    bottom: calc(4.25rem + env(safe-area-inset-bottom));
+    left: 50%;
+    margin-left: 0;
+    transform: translateX(-50%);
+    width: min(320px, calc(100vw - 1.5rem));
+    border-radius: 0.75rem;
+    padding: 0.625rem 2.5rem 0.625rem 0.875rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  }
+
+  .diadraw-canvas-host .excalidraw .Toast .close {
+    top: 50%;
+    right: 0.25rem;
+    transform: translateY(-50%);
+    min-width: 36px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 
 /* Presentation mode hides editing chrome cleanly while keeping canvas interactive for laser pointer */

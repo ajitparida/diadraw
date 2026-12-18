@@ -8,6 +8,7 @@ import {
   normalizeLinearElements,
 } from "../lib/canvasAdapter";
 import type { TeamLibrary } from "../types/studio";
+import { ResponsiveDrawerSheet } from "./ResponsiveDrawerSheet";
 
 interface LibrariesDrawerProps {
   open: boolean;
@@ -115,10 +116,7 @@ export const LibrariesDrawer: React.FC<LibrariesDrawerProps> = ({
   };
 
   return (
-    <aside
-      aria-label="Shape Libraries"
-      className="w-[300px] shrink-0 h-full flex flex-col border-l border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] z-20"
-    >
+    <ResponsiveDrawerSheet open={open} onClose={onClose} ariaLabel="Shape Libraries">
       <div className="px-4 py-3 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Shapes className="w-4 h-4 text-[#6965db] dark:text-[#8b87ff]" />
@@ -128,13 +126,13 @@ export const LibrariesDrawer: React.FC<LibrariesDrawerProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Close shape libraries"
-          className="p-1 rounded-md hover:bg-white dark:hover:bg-[#232329]"
+          className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-1.5 inline-flex items-center justify-center rounded-md hover:bg-white dark:hover:bg-[#232329]"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+      <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-4">
         {statusMsg && (
           <div className="px-3 py-2 rounded-lg bg-[#6965db]/12 text-xs text-[#6965db] dark:text-[#8b87ff] flex items-center gap-1.5">
             <Check className="w-3.5 h-3.5 shrink-0" />
@@ -242,6 +240,6 @@ export const LibrariesDrawer: React.FC<LibrariesDrawerProps> = ({
           </div>
         )}
       </div>
-    </aside>
+    </ResponsiveDrawerSheet>
   );
 };

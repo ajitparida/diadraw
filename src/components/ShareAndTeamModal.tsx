@@ -105,20 +105,27 @@ export const ShareAndTeamModal: React.FC<ShareAndTeamModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Share, Live Room and Team Permissions"
+      onClick={onClose}
     >
-      <div className="w-full max-w-xl rounded-xl border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+      <div
+        className="w-full sm:max-w-xl max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-xl border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
+          <div className="w-10 h-1 rounded-full bg-[#d1d5db] dark:bg-[#3f3f46]" />
+        </div>
+        <div className="px-4 sm:px-5 py-3 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 min-w-0">
             <h2 className="text-base font-semibold">Collaborate & Share</h2>
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#f1f3f5] dark:bg-[#232329]">
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#f1f3f5] dark:bg-[#232329] max-w-full overflow-x-auto">
               <button
                 type="button"
                 onClick={() => setTab("room")}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md ${
+                className={`px-2.5 py-1.5 sm:py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 ${
                   tab === "room" ? "bg-white dark:bg-[#1b1b1f] shadow-xs" : "text-[#6b7280]"
                 }`}
               >
@@ -127,7 +134,7 @@ export const ShareAndTeamModal: React.FC<ShareAndTeamModalProps> = ({
               <button
                 type="button"
                 onClick={() => setTab("snapshot")}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md ${
+                className={`px-2.5 py-1.5 sm:py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 ${
                   tab === "snapshot" ? "bg-white dark:bg-[#1b1b1f] shadow-xs" : "text-[#6b7280]"
                 }`}
               >
@@ -136,7 +143,7 @@ export const ShareAndTeamModal: React.FC<ShareAndTeamModalProps> = ({
               <button
                 type="button"
                 onClick={() => setTab("team")}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md ${
+                className={`px-2.5 py-1.5 sm:py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 ${
                   tab === "team" ? "bg-white dark:bg-[#1b1b1f] shadow-xs" : "text-[#6b7280]"
                 }`}
               >
@@ -148,13 +155,13 @@ export const ShareAndTeamModal: React.FC<ShareAndTeamModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close share dialog"
-            className="p-1.5 rounded-lg hover:bg-[#f1f3f5] dark:hover:bg-[#232329]"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 inline-flex items-center justify-center rounded-lg hover:bg-[#f1f3f5] dark:hover:bg-[#232329] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain">
           {error && (
             <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
               {error}
@@ -349,12 +356,12 @@ export const ShareAndTeamModal: React.FC<ShareAndTeamModalProps> = ({
                   {activeTeamRole === "owner" && (
                     <div className="p-3 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#232329] space-y-2">
                       <div className="text-xs font-medium">Invite Teammate</div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                         <select
                           value={inviteRole}
                           onChange={(e) => setInviteRole(e.target.value as "editor" | "viewer")}
                           aria-label="Invite role"
-                          className="h-8 px-2 text-xs rounded-md border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#121212]"
+                          className="h-10 sm:h-8 px-2 text-base sm:text-xs rounded-md border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#121212]"
                         >
                           <option value="editor">Editor (draw & organize)</option>
                           <option value="viewer">Viewer (read & comment)</option>
@@ -363,7 +370,7 @@ export const ShareAndTeamModal: React.FC<ShareAndTeamModalProps> = ({
                           type="button"
                           onClick={handleGenerateInvite}
                           disabled={busy}
-                          className="h-8 px-3 inline-flex items-center gap-1.5 rounded-md bg-[#6965db] text-white text-xs font-medium"
+                          className="h-10 sm:h-8 px-3 inline-flex items-center justify-center gap-1.5 rounded-md bg-[#6965db] text-white text-xs font-medium whitespace-nowrap"
                         >
                           <UserPlus className="w-3.5 h-3.5" />
                           Generate Invite Link

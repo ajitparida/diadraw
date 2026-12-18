@@ -502,28 +502,35 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="DiaDraw AI and Mermaid Studio"
+      onClick={onClose}
     >
-      <div className="w-full max-w-4xl max-h-[88vh] flex flex-col rounded-xl border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] overflow-hidden">
+      <div
+        className="w-full sm:max-w-4xl max-h-[92dvh] sm:max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-xl border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
+          <div className="w-10 h-1 rounded-full bg-[#d1d5db] dark:bg-[#3f3f46]" />
+        </div>
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
+        <div className="px-4 sm:px-5 py-3 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 min-w-0">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#6965db] dark:text-[#8b87ff]" />
               <h2 className="text-base font-semibold">AI & Mermaid Studio</h2>
             </div>
 
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#f1f3f5] dark:bg-[#232329]">
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#f1f3f5] dark:bg-[#232329] max-w-full overflow-x-auto">
               <button
                 type="button"
                 onClick={() => {
                   setTab("text-to-diagram");
                   setError(null);
                 }}
-                className={`px-3 py-1 text-xs font-medium rounded-md inline-flex items-center gap-1.5 whitespace-nowrap ${
+                className={`px-3 py-1.5 sm:py-1 text-xs font-medium rounded-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   tab === "text-to-diagram"
                     ? "bg-white dark:bg-[#1b1b1f] shadow-xs"
                     : "text-[#6b7280] dark:text-[#9ca3af]"
@@ -538,7 +545,7 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
                   setTab("mermaid");
                   setError(null);
                 }}
-                className={`px-3 py-1 text-xs font-medium rounded-md inline-flex items-center gap-1.5 whitespace-nowrap ${
+                className={`px-3 py-1.5 sm:py-1 text-xs font-medium rounded-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   tab === "mermaid"
                     ? "bg-white dark:bg-[#1b1b1f] shadow-xs"
                     : "text-[#6b7280] dark:text-[#9ca3af]"
@@ -553,7 +560,7 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
                   setTab("wireframe-to-code");
                   setError(null);
                 }}
-                className={`px-3 py-1 text-xs font-medium rounded-md inline-flex items-center gap-1.5 whitespace-nowrap ${
+                className={`px-3 py-1.5 sm:py-1 text-xs font-medium rounded-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   tab === "wireframe-to-code"
                     ? "bg-white dark:bg-[#1b1b1f] shadow-xs"
                     : "text-[#6b7280] dark:text-[#9ca3af]"
@@ -569,14 +576,14 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close AI Studio"
-            className="p-1.5 rounded-lg hover:bg-[#f1f3f5] dark:hover:bg-[#232329]"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 inline-flex items-center justify-center rounded-lg hover:bg-[#f1f3f5] dark:hover:bg-[#232329] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4">
           {!user && tab !== "mermaid" && (
             <div className="p-3.5 rounded-lg border border-[#6965db]/30 bg-[#6965db]/8 flex items-center justify-between gap-3">
               <div className="text-xs">
@@ -619,7 +626,7 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
                   rows={3}
                   maxLength={4000}
                   placeholder="e.g., Microservices e-commerce checkout flow with API gateway, Auth service, Stripe webhook, Kafka order queue, and Postgres database"
-                  className="w-full p-3 text-sm rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#121212] outline-none focus:border-[#6965db]"
+                  className="w-full p-3 text-base sm:text-sm rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#121212] outline-none focus:border-[#6965db]"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -767,7 +774,7 @@ export const AiStudioModal: React.FC<AiStudioModalProps> = ({
                   onChange={(e) => setCodeInstruction(e.target.value)}
                   maxLength={1000}
                   placeholder="Optional refinement (e.g., Make it a SaaS pricing table with 3 tiers)"
-                  className="flex-1 h-9 px-3 text-xs rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#121212] outline-none focus:border-[#6965db]"
+                  className="flex-1 h-10 sm:h-9 px-3 text-base sm:text-xs rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#121212] outline-none focus:border-[#6965db]"
                 />
                 {loading && (
                   <button

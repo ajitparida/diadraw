@@ -5,6 +5,7 @@ import {
   sceneCoordsToViewportCoords,
 } from "../lib/canvasAdapter";
 import type { CanvasComment, TeamMember } from "../types/studio";
+import { ResponsiveDrawerSheet } from "./ResponsiveDrawerSheet";
 
 interface CommentsOverlayProps {
   api: CanvasImperativeAPI | null;
@@ -147,10 +148,7 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({
   };
 
   return (
-    <aside
-      aria-label="Comments Panel"
-      className="w-[300px] shrink-0 h-full flex flex-col border-l border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] z-20"
-    >
+    <ResponsiveDrawerSheet open={open} onClose={onClose} ariaLabel="Comments Panel">
       <div className="px-4 py-3 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex items-center justify-between">
         <div className="flex items-center gap-2">
           <MessageSquare className="w-4 h-4 text-[#6965db] dark:text-[#8b87ff]" />
@@ -160,7 +158,7 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Close comments panel"
-          className="p-1 rounded-md hover:bg-white dark:hover:bg-[#232329]"
+          className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-1.5 inline-flex items-center justify-center rounded-md hover:bg-white dark:hover:bg-[#232329]"
         >
           <X className="w-4 h-4" />
         </button>
@@ -210,7 +208,7 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+      <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-2.5">
         {isCloudScene && visibleComments.length === 0 ? (
           <p className="text-xs text-[#6b7280] dark:text-[#9ca3af] text-center py-6">
             {filter === "open"
@@ -306,12 +304,12 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({
                         }
                         placeholder="Reply..."
                         maxLength={2000}
-                        className="flex-1 h-7 px-2 text-xs rounded border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#121212] outline-none focus:border-[#6965db]"
+                        className="flex-1 h-9 md:h-7 px-2 text-base md:text-xs rounded border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#121212] outline-none focus:border-[#6965db]"
                       />
                       <button
                         type="submit"
                         aria-label="Send reply"
-                        className="h-7 w-7 inline-flex items-center justify-center rounded bg-[#6965db] text-white"
+                        className="h-9 w-9 md:h-7 md:w-7 inline-flex items-center justify-center rounded bg-[#6965db] text-white"
                       >
                         <Send className="w-3 h-3" />
                       </button>
@@ -323,6 +321,6 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({
           })
         )}
       </div>
-    </aside>
+    </ResponsiveDrawerSheet>
   );
 };

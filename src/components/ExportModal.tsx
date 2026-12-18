@@ -153,13 +153,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Export and Import Scene"
+      onClick={onClose}
     >
-      <div className="w-full max-w-lg rounded-xl border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex items-center justify-between">
+      <div
+        className="w-full sm:max-w-lg max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-xl border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
+          <div className="w-10 h-1 rounded-full bg-[#d1d5db] dark:bg-[#3f3f46]" />
+        </div>
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex items-center justify-between shrink-0">
           <div>
             <h2 className="text-base font-semibold">Export & File Actions</h2>
             <p className="text-xs text-[#6b7280] dark:text-[#9ca3af] mt-0.5">
@@ -170,13 +177,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close export modal"
-            className="p-1.5 rounded-lg hover:bg-[#f1f3f5] dark:hover:bg-[#232329]"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 inline-flex items-center justify-center rounded-lg hover:bg-[#f1f3f5] dark:hover:bg-[#232329]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="p-4 sm:p-5 space-y-5 overflow-y-auto overscroll-contain">
           {/* Options */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
@@ -189,7 +196,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     key={s}
                     type="button"
                     onClick={() => setScale(s)}
-                    className={`flex-1 py-1 text-xs font-mono rounded-md ${
+                    className={`flex-1 min-h-[36px] sm:min-h-0 py-1 text-xs font-mono rounded-md ${
                       scale === s
                         ? "bg-white dark:bg-[#1b1b1f] font-semibold shadow-xs"
                         : "text-[#6b7280]"
@@ -201,7 +208,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer pt-5">
+            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer sm:pt-5 min-h-[40px] sm:min-h-0">
               <input
                 type="checkbox"
                 checked={transparentBg}
@@ -211,7 +218,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               Transparent BG
             </label>
 
-            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer pt-5">
+            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer sm:pt-5 min-h-[40px] sm:min-h-0">
               <input
                 type="checkbox"
                 checked={embedScene}
@@ -229,7 +236,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           )}
 
           {/* Export Grid */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
               onClick={handleExportPng}

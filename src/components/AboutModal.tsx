@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { X, ShieldCheck, Scale, Sparkles, ExternalLink } from "lucide-react";
+import { PWAInstallButton } from "./PWAInstallUI";
 
 interface AboutModalProps {
   open: boolean;
@@ -35,25 +36,32 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="About DiaDraw Studio, Privacy and Licenses"
+      onClick={onClose}
     >
-      <div className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-xl border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex items-center justify-between shrink-0">
+      <div
+        className="w-full sm:max-w-lg max-h-[90dvh] sm:max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-xl border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
+          <div className="w-10 h-1 rounded-full bg-[#d1d5db] dark:bg-[#3f3f46]" />
+        </div>
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex items-center justify-between shrink-0">
           <h2 className="text-base font-semibold">About DiaDraw Studio</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close about dialog"
-            className="p-1.5 rounded-lg hover:bg-[#f1f3f5] dark:hover:bg-[#232329]"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 inline-flex items-center justify-center rounded-lg hover:bg-[#f1f3f5] dark:hover:bg-[#232329]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto text-xs leading-relaxed text-[#4b5563] dark:text-[#d1d5db]">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain text-xs leading-relaxed text-[#4b5563] dark:text-[#d1d5db]">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-sm font-semibold text-[#1b1b1f] dark:text-[#f3f4f6]">
               <ShieldCheck className="w-4 h-4 text-[#6965db]" />
@@ -116,6 +124,9 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose }) => {
                 {loadingLicenses ? "Loading license notices..." : licenseText}
               </pre>
             )}
+          </div>
+          <div className="pt-2 border-t border-[#e5e7eb] dark:border-[#2e2e36]">
+            <PWAInstallButton variant="menu-item" onInstalledOrAction={onClose} />
           </div>
         </div>
       </div>

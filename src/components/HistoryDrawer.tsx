@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { X, History, RotateCcw, Plus } from "lucide-react";
 import type { SceneVersion } from "../types/studio";
+import { ResponsiveDrawerSheet } from "./ResponsiveDrawerSheet";
 
 interface HistoryDrawerProps {
   open: boolean;
@@ -41,9 +42,11 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
   };
 
   return (
-    <aside
-      aria-label="Version History"
-      className="w-[290px] shrink-0 h-full flex flex-col border-l border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#1b1b1f] text-[#1b1b1f] dark:text-[#f3f4f6] z-20"
+    <ResponsiveDrawerSheet
+      open={open}
+      onClose={onClose}
+      ariaLabel="Version History"
+      desktopWidthClass="md:w-[290px]"
     >
       <div className="px-4 py-3 border-b border-[#e5e7eb] dark:border-[#2e2e36] flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -54,13 +57,13 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Close version history"
-          className="p-1 rounded-md hover:bg-white dark:hover:bg-[#232329]"
+          className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-1.5 inline-flex items-center justify-center rounded-md hover:bg-white dark:hover:bg-[#232329]"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+      <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-4">
         {!isCloudScene ? (
           <div className="p-4 rounded-lg border border-dashed border-[#e5e7eb] dark:border-[#2e2e36] text-xs text-[#6b7280] dark:text-[#9ca3af]">
             Sign in and save this drawing as a Cloud Scene to record named snapshots and periodic
@@ -76,12 +79,12 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Snapshot name..."
                   maxLength={100}
-                  className="flex-1 h-8 px-2.5 text-xs rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#121212] outline-none focus:border-[#6965db]"
+                  className="flex-1 h-10 md:h-8 px-2.5 text-base md:text-xs rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#121212] outline-none focus:border-[#6965db]"
                 />
                 <button
                   type="submit"
                   disabled={busy || !name.trim()}
-                  className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg bg-[#6965db] text-white text-xs font-medium disabled:opacity-50"
+                  className="h-10 md:h-8 px-3 md:px-2.5 inline-flex items-center gap-1 rounded-lg bg-[#6965db] text-white text-xs font-medium disabled:opacity-50"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Save
@@ -127,6 +130,6 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
           </>
         )}
       </div>
-    </aside>
+    </ResponsiveDrawerSheet>
   );
 };

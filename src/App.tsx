@@ -88,6 +88,7 @@ import { LibrariesDrawer } from "./components/LibrariesDrawer";
 import { PresentationOverlay, SlidesDrawer } from "./components/SlidesAndPresentation";
 import { CommentsDrawer, CommentsOverlay } from "./components/CommentsPanel";
 import { HistoryDrawer } from "./components/HistoryDrawer";
+import { OfflineIndicator } from "./components/PWAInstallUI";
 
 const AiStudioModal = React.lazy(() =>
   import("./components/AiStudioModal").then((m) => ({ default: m.AiStudioModal }))
@@ -207,8 +208,10 @@ export default function App() {
   const [readOnlyMode, setReadOnlyMode] = useState(false);
   const [shareBannerTitle, setShareBannerTitle] = useState<string | null>(null);
 
-  // UI panels & overlays
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // UI panels & overlays (start collapsed on phone screens so canvas gets full viewport)
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true
+  );
   const [activePanel, setActivePanel] = useState<ActivePanel>("none");
   const [elementsSnapshot, setElementsSnapshot] = useState<readonly CanvasElement[]>([]);
   const [versions, setVersions] = useState<SceneVersion[]>([]);
@@ -1349,6 +1352,16 @@ export default function App() {
   const handleOpenExport = useCallback(() => setActivePanel("export"), []);
   const handleOpenAi = useCallback(() => setActivePanel("ai"), []);
   const handleOpenAbout = useCallback(() => setActivePanel("about"), []);
+  const validateEmbeddableUrl = useCallback((link: string) => {
+    try {
+      const parsed = new URL(link);
+      const isHttp = parsed.protocol === "https:" || parsed.protocol === "http:";
+      if (!isHttp || !parsed.hostname) return false;
+      return parsed.hostname.includes(".") || parsed.hostname === "localhost";
+    } catch {
+      return false;
+    }
+  }, []);
   const studioCanvasChildren = useMemo(
     () => (
       <StudioCanvasChildren
@@ -1414,7 +1427,7 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-white dark:bg-[#121212] text-sm text-[#6b7280]">
+      <div className="h-dvh w-screen flex items-center justify-center bg-white dark:bg-[#121212] text-sm text-[#6b7280]">
         Loading DiaDraw Studio...
       </div>
     );
@@ -1422,7 +1435,7 @@ export default function App() {
 
   return (
     <div
-      className={`h-screen w-screen flex flex-col overflow-hidden bg-white dark:bg-[#121212] ${
+      className={`h-dvh w-screen flex flex-col overflow-hidden bg-white dark:bg-[#121212] ${
         presenting ? "diadraw-presenting" : ""
       }`}
     >
@@ -1489,6 +1502,7 @@ export default function App() {
         {!presenting && (
           <WorkspaceSidebar
             open={sidebarOpen}
+            onClose={() => setSidebarOpen(false)}
             user={user}
             onSignIn={() => signInWithGoogle().catch((e) => showToast(e.message))}
             onSignOut={() => signOutUser()}
@@ -1521,9 +1535,24 @@ export default function App() {
             scenes={scenes}
             starredIds={starredIds}
             activeSceneId={activeSceneId}
-            onSelectScene={handleSelectScene}
-            onSelectScratchpad={handleSelectScratchpad}
-            onCreateScene={handleCreateCloudScene}
+            onSelectScene={async (sceneId) => {
+              await handleSelectScene(sceneId);
+              if (typeof window !== "undefined" && window.innerWidth < 768) {
+                setSidebarOpen(false);
+              }
+            }}
+            onSelectScratchpad={async () => {
+              await handleSelectScratchpad();
+              if (typeof window !== "undefined" && window.innerWidth < 768) {
+                setSidebarOpen(false);
+              }
+            }}
+            onCreateScene={async (folderId) => {
+              await handleCreateCloudScene(folderId);
+              if (typeof window !== "undefined" && window.innerWidth < 768) {
+                setSidebarOpen(false);
+              }
+            }}
             onDeleteScene={async (sceneId) => {
               try {
                 await deleteCloudScene(sceneId);
@@ -1606,6 +1635,7 @@ export default function App() {
             onPointerDown={handlePointerDown}
             onPointerUpdate={handlePointerUpdate}
             onLibraryChange={handleLibraryChange}
+            validateEmbeddable={validateEmbeddableUrl}
             UIOptions={CANVAS_UI_OPTIONS}
           >
             {studioCanvasChildren}
@@ -1628,7 +1658,7 @@ export default function App() {
           {pendingPin && (
             <form
               onSubmit={handleSubmitPendingPin}
-              className="absolute top-4 left-1/2 -translate-x-1/2 z-40 w-80 p-3 rounded-xl border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#1b1b1f] shadow-lg space-y-2"
+              className="absolute top-3 sm:top-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-80 p-3 rounded-xl border border-[#e5e7eb] dark:border-[#2e2e36] bg-white dark:bg-[#1b1b1f] shadow-lg space-y-2"
             >
               <div className="text-xs font-semibold">
                 {pendingPin.elementId ? "Pin comment to selected shape" : "Pin comment on canvas"}
@@ -1640,7 +1670,7 @@ export default function App() {
                 autoFocus
                 maxLength={2000}
                 placeholder="Write feedback..."
-                className="w-full p-2 text-xs rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#121212] outline-none focus:border-[#6965db]"
+                className="w-full p-2 text-base sm:text-xs rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#f8f9fa] dark:bg-[#121212] outline-none focus:border-[#6965db]"
               />
               <div className="flex justify-end gap-1.5">
                 <button
@@ -1649,13 +1679,13 @@ export default function App() {
                     setPendingPin(null);
                     setPendingPinText("");
                   }}
-                  className="px-2.5 py-1 text-xs rounded-md hover:bg-[#f1f3f5] dark:hover:bg-[#232329]"
+                  className="px-3 py-1.5 sm:px-2.5 sm:py-1 min-h-[44px] sm:min-h-0 text-xs rounded-md hover:bg-[#f1f3f5] dark:hover:bg-[#232329]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-3 py-1 text-xs font-semibold rounded-md bg-[#6965db] text-white"
+                  className="px-3.5 py-1.5 sm:px-3 sm:py-1 min-h-[44px] sm:min-h-0 text-xs font-semibold rounded-md bg-[#6965db] text-white"
                 >
                   Post Pin
                 </button>
@@ -1978,11 +2008,13 @@ export default function App() {
         onError={showToast}
       />
 
+      <OfflineIndicator />
+
       {/* Non-blocking status toast */}
       {toastMsg && (
         <div
           role="status"
-          className="fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#1b1b1f] dark:bg-[#f3f4f6] text-white dark:text-[#1b1b1f] text-xs font-medium shadow-lg"
+          className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-3 sm:right-4 max-w-[calc(100vw-1.5rem)] z-50 px-3.5 py-2 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e36] bg-[#1b1b1f] dark:bg-[#f3f4f6] text-white dark:text-[#1b1b1f] text-xs font-medium shadow-lg"
         >
           {toastMsg}
         </div>
